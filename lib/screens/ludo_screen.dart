@@ -53,7 +53,7 @@ class _LudoScreenState extends State<LudoScreen> {
 
     // অল প্লেয়ার লিস্টে নিজের পজিশন অনুযায়ী কালার নির্ধারণ
     int myIndex = widget.allPlayers.indexOf(widget.userId);
-    myColor = colorsList[myIndex >= 0 ? myIndex : 0];
+    myColor = colorsList[myIndex == -1 ? 0 : myIndex];
 
     _listenGameEvents();
   }
@@ -61,7 +61,7 @@ class _LudoScreenState extends State<LudoScreen> {
   void _listenGameEvents() {
     _socketService.connectToServer(
       userId: widget.userId,
-      onRoomUpdated: (_, __) {},
+      onRoomUpdated: (roomCode, players) {},
       onTurnUpdate: (isMyTurn, activePlayer) {
         setState(() {
           _isMyTurn = isMyTurn;
@@ -82,6 +82,14 @@ class _LudoScreenState extends State<LudoScreen> {
       },
       onGameStatus: (status) {
         setState(() => _statusMessage = status);
+      },
+      onDiceRolled: (playerId, diceValue) {
+        if (playerId != widget.userId) {
+          _animateDice(diceValue, () {
+            // এভাবে লিখে ফাইলটি সেভ (Ctrl + S) করুন:
+            debugPrint("অপোনেন্ট $playerId ডাইস রোল কমপ্লিট করেছে: $diceValue");
+          });
+        }
       },
     );
   }
@@ -127,6 +135,9 @@ class _LudoScreenState extends State<LudoScreen> {
     if (_isRolling || _hasRolledDice) return;
     int rolledValue = Random().nextInt(6) + 1;
 
+    // লাইভ সার্ভারে আপনার ডাইস রোলের ডেটা পাঠানো
+    _socketService.sendDiceRoll(rolledValue);
+
     _animateDice(rolledValue, () {
       setState(() {
         _hasRolledDice = true;
@@ -141,7 +152,7 @@ class _LudoScreenState extends State<LudoScreen> {
               myColor, 0, _gutiPositions[myColor]![0], rolledValue);
         } else {
           _statusMessage = rolledValue == 6
-              ? "ছক্কা পড়েছে! গলোয়িং ঘুঁটি টাচ করে মুভ করুন। ✨"
+              ? "ছক্কা পড়েছে! গ্লোয়িং ঘুঁটি টাচ করে মুভ করুন। ✨"
               : "হাইলাইটেড ঘুঁটি টাচ করে $rolledValue ঘর এগিয়ে যান।";
         }
       });
@@ -161,7 +172,6 @@ class _LudoScreenState extends State<LudoScreen> {
 
     int currentPos = _gutiPositions[color]![gutiIndex];
     int nextPos = currentPos == 0 ? 1 : currentPos + _diceValue;
-
     // সার্ভারে মুভমেন্ট পাঠানো
     _socketService.sendMove(myColor, gutiIndex, nextPos, _diceValue);
   }
@@ -212,13 +222,13 @@ class _LudoScreenState extends State<LudoScreen> {
               child: Container(
                 width: 360,
                 height: 360,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: Colors.white,
                   boxShadow: [
                     BoxShadow(
                         color: Colors.black26,
                         blurRadius: 10,
-                        offset: const Offset(0, 5))
+                        offset: Offset(0, 5))
                   ],
                 ),
                 child: Column(
@@ -264,7 +274,7 @@ class _LudoScreenState extends State<LudoScreen> {
 
             // 🎲 ৩ডি ডাইস বাটন
             GestureDetector(
-              onTap: _isMyTurn && !_isRolling && !_hasRolledDice
+              onTap: (_isMyTurn && !_isRolling && !_hasRolledDice)
                   ? _handleDiceRoll
                   : null,
               child: Container(
@@ -280,7 +290,7 @@ class _LudoScreenState extends State<LudoScreen> {
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18)),
-                  color: _isMyTurn && !_hasRolledDice
+                  color: (_isMyTurn && !_hasRolledDice)
                       ? Colors.deepPurple.shade600
                       : Colors.grey.shade400,
                   child: Padding(
@@ -437,7 +447,6 @@ class _LudoScreenState extends State<LudoScreen> {
 
   Widget _buildPathCell(int cellPosition) {
     List<Widget> gutiWidgets = [];
-
     _gutiPositions.forEach((colorKey, positions) {
       if (colorKey == 'green' && _selectedTotalPlayers < 3) return;
       if (colorKey == 'yellow' && _selectedTotalPlayers < 4) return;

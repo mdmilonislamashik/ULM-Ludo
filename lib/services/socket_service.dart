@@ -1,90 +1,114 @@
-import 'package:socket_io_client/socket_io_client.dart' as IO;
+import 'package:flutter/foundation.dart';
+import 'package:socket_io_client/socket_io_client.dart' as socket_io;
 
 class SocketService {
   static final SocketService _instance = SocketService._internal();
   factory SocketService() => _instance;
   SocketService._internal();
 
-  IO.Socket? socket;
-  String? currentRoom;
-
-  // মিলন, আপনার পিসির লোকাল আইপি এবং পোর্ট এখানে বসানো হয়েছে
-  final String serverUrl = "http://10.0.2.2:38031";
+  socket_io.Socket? socket;
 
   void connectToServer({
     required String userId,
-    required Function(String roomCode, List<String> players) onRoomUpdated,
-    required Function(bool isMyTurn, String activePlayer) onTurnUpdate,
-    required Function(
-            String color, int gutiIndex, int newPosition, int diceValue)
-        onPlayerMoved,
-    required Function(String status) onGameStatus,
+    required Function(String, List<String>) onRoomUpdated,
+    required Function(bool, String) onTurnUpdate,
+    required Function(String, int, int, int) onPlayerMoved,
+    required Function(String) onGameStatus,
+    required Function(String, int) onDiceRolled,
   }) {
-    if (socket != null && socket!.connected) return;
-
-    socket = IO.io(
-        serverUrl,
-        IO.OptionBuilder()
+    // আপনার ব্যাকএন্ড সার্ভারের URL (প্রয়োজন অনুযায়ী পরিবর্তন করে নেবেন)
+    socket = socket_io.io(
+        'http://localhost:3000',
+        socket_io.OptionBuilder()
             .setTransports(['websocket'])
             .disableAutoConnect()
             .build());
 
-    socket!.connect();
+    socket?.connect();
 
-    socket!.onConnect((_) {
-      print("সার্ভারের সাথে সফলভাবে কানেক্টেড!");
-      socket!.emit('register_user', {'userId': userId});
+    socket?.onConnect((_) {
+      debugPrint('সকেট সার্ভারের সাথে সফলভাবে সংযুক্ত হয়েছে!');
+      socket?.emit('joinGame', {'userId': userId});
     });
 
-    // রুমের প্লেয়ার লিস্ট আপডেট
-    socket!.on('room_update', (data) {
-      currentRoom = data['roomCode'];
-      List<String> players = List<String>.from(data['players']);
-      onRoomUpdated(currentRoom!, players);
+    socket?.onDisconnect((_) {
+      debugPrint('সকেট সার্ভার থেকে বিচ্ছিন্ন হয়েছে!');
     });
 
-    // গেমের টার্ন আপডেট
-    socket!.on('turn_update', (data) {
-      bool isMyTurn = data['activePlayer'] == userId;
-      onTurnUpdate(isMyTurn, data['activePlayer']);
+    // সার্ভার থেকে আসা ইভেন্ট লিসেনার সমূহ
+    socket?.on('roomUpdated', (data) {
+      String roomCode = data['roomCode'] ?? '';
+      List<String> players = List<String>.from(data['players'] ?? []);
+      onRoomUpdated(roomCode, players);
     });
 
-    // যেকোনো প্লেয়ারের ঘুঁটি মুভমেন্ট (লুডু কিং স্টাইল)
-    socket!.on('player_moved', (data) {
-      onPlayerMoved(
-        data['color'],
-        data['gutiIndex'],
-        data['newPosition'],
-        data['diceValue'],
-      );
+    socket?.on('turnUpdate', (data) {
+      String activePlayer = data['activePlayer'] ?? '';
+      bool isMyTurn = activePlayer == userId;
+      onTurnUpdate(isMyTurn, activePlayer);
     });
 
-    socket!.on('game_status', (data) {
-      onGameStatus(data['message']);
+    socket?.on('playerMoved', (data) {
+      String color = data['color'] ?? '';
+      int gutiIndex = data['gutiIndex'] ?? 0;
+      int newPosition = data['newPosition'] ?? 0;
+      int diceValue = data['diceValue'] ?? 1;
+      onPlayerMoved(color, gutiIndex, newPosition, diceValue);
+    });
+
+    socket?.on('gameStatus', (data) {
+      onGameStatus(data['message'] ?? '');
+    });
+
+    socket?.on('diceRolled', (data) {
+      String playerId = data['playerId'] ?? '';
+      int diceValue = data['diceValue'] ?? 1;
+      onDiceRolled(playerId, diceValue);
     });
   }
 
-  // রুম তৈরি করা (Create Room)
-  void createRoom(int maxPlayers) {
-    if (socket == null) return;
-    socket!.emit('create_room', {'maxPlayers': maxPlayers});
+  // ➕ Home Screen থেকে রুম তৈরি করার জন্য মেথড
+  void createRoom(String userId, int totalPlayers) {
+    if (socket != null && socket!.connected) {
+      socket?.emit('createRoom', {
+        'userId': userId,
+        'totalPlayers': totalPlayers,
+      });
+    } else {
+      debugPrint('Error: সকেট কানেক্টেড নেই!');
+    }
   }
 
-  // রুমে জয়েন করা (Join Room)
-  void joinRoom(String roomCode) {
-    if (socket == null) return;
-    socket!.emit('join_room', {'roomCode': roomCode});
+  // ➕ Home Screen থেকে রুমে জয়েন করার জন্য মেথড
+  void joinRoom(String userId, String roomCode) {
+    if (socket != null && socket!.connected) {
+      socket?.emit('joinRoom', {
+        'userId': userId,
+        'roomCode': roomCode,
+      });
+    } else {
+      debugPrint('Error: সকেট কানেক্টেড নেই!');
+    }
   }
 
-  // চাল দেওয়ার পর সার্ভারে পাঠানো
-  void sendMove(String color, int gutiIndex, int newPosition, int diceValue) {
-    if (currentRoom == null || socket == null) return;
-    socket!.emit('make_move', {
-      'roomCode': currentRoom,
-      'color': color,
-      'gutiIndex': gutiIndex,
-      'newPosition': newPosition,
-      'diceValue': diceValue,
-    });
+  void sendDiceRoll(int diceValue) {
+    if (socket != null && socket!.connected) {
+      socket?.emit('rollDice', {'diceValue': diceValue});
+    }
+  }
+
+  void sendMove(String color, int gutiIndex, int nextPos, int diceValue) {
+    if (socket != null && socket!.connected) {
+      socket?.emit('moveGuti', {
+        'color': color,
+        'gutiIndex': gutiIndex,
+        'nextPosition': nextPos,
+        'diceValue': diceValue,
+      });
+    }
+  }
+
+  void disconnect() {
+    socket?.disconnect();
   }
 }

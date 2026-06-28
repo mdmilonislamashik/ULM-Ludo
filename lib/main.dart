@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
-import 'screens/home_screen.dart'; // 👈 নতুন হোম স্ক্রিন ইমপোর্ট করুন
+import 'package:online_ludo/screens/home_screen.dart'; // package স্টাইলে সঠিক পাথ যোগ করা হয়েছে
 
 void main() {
+  // ফ্লাটার ইঞ্জিন এবং বাইন্ডিং ইনিশিয়ালাইজ করা
+  WidgetsFlutterBinding.ensureInitialized();
+
   runApp(const MyApp());
 }
 
@@ -14,10 +17,10 @@ class MyApp extends StatelessWidget {
       title: 'Online Ludo Master',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        primarySwatch: Colors.deepPurple,
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
         useMaterial3: true,
       ),
-      home: const HomeScreen(), // 👈 এখানে HomeScreen() সেট করে দিন
+      home: const HomeScreen(), // অ্যাপ ওপেন হলে প্রথমে হোম স্ক্রিন দেখাবে
     );
   }
 }
