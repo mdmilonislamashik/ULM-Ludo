@@ -7,6 +7,8 @@ class SocketService {
   SocketService._internal();
 
   socket_io.Socket? socket;
+  // রেন্ডার সার্ভার লিঙ্ক এখানে সেট করা হয়েছে
+  static const String serverUrl = 'https://online-ludo-ixg3.onrender.com';
 
   void connectToServer({
     required String userId,
@@ -16,23 +18,23 @@ class SocketService {
     required Function(String) onGameStatus,
     required Function(String, int) onDiceRolled,
   }) {
-    // আপনার ব্যাকএন্ড সার্ভারের URL (প্রয়োজন অনুযায়ী পরিবর্তন করে নেবেন)
+    // সার্ভারের সাথে কানেকশন তৈরি
     socket = socket_io.io(
-        'http://localhost:3000',
+        serverUrl,
         socket_io.OptionBuilder()
             .setTransports(['websocket'])
-            .disableAutoConnect()
+            .enableAutoConnect()
             .build());
 
     socket?.connect();
 
     socket?.onConnect((_) {
-      debugPrint('সকেট সার্ভারের সাথে সফলভাবে সংযুক্ত হয়েছে!');
+      debugPrint('✅ সকেট সার্ভারের সাথে সফলভাবে সংযুক্ত হয়েছে!');
       socket?.emit('joinGame', {'userId': userId});
     });
 
     socket?.onDisconnect((_) {
-      debugPrint('সকেট সার্ভার থেকে বিচ্ছিন্ন হয়েছে!');
+      debugPrint('❌ সকেট সার্ভার থেকে বিচ্ছিন্ন হয়েছে!');
     });
 
     // সার্ভার থেকে আসা ইভেন্ট লিসেনার সমূহ
@@ -49,11 +51,8 @@ class SocketService {
     });
 
     socket?.on('playerMoved', (data) {
-      String color = data['color'] ?? '';
-      int gutiIndex = data['gutiIndex'] ?? 0;
-      int newPosition = data['newPosition'] ?? 0;
-      int diceValue = data['diceValue'] ?? 1;
-      onPlayerMoved(color, gutiIndex, newPosition, diceValue);
+      onPlayerMoved(data['color'] ?? '', data['gutiIndex'] ?? 0,
+          data['newPosition'] ?? 0, data['diceValue'] ?? 1);
     });
 
     socket?.on('gameStatus', (data) {
@@ -61,13 +60,11 @@ class SocketService {
     });
 
     socket?.on('diceRolled', (data) {
-      String playerId = data['playerId'] ?? '';
-      int diceValue = data['diceValue'] ?? 1;
-      onDiceRolled(playerId, diceValue);
+      onDiceRolled(data['playerId'] ?? '', data['diceValue'] ?? 1);
     });
   }
 
-  // ➕ Home Screen থেকে রুম তৈরি করার জন্য মেথড
+  // রুম তৈরি করার মেথড
   void createRoom(String userId, int totalPlayers) {
     if (socket != null && socket!.connected) {
       socket?.emit('createRoom', {
@@ -79,7 +76,7 @@ class SocketService {
     }
   }
 
-  // ➕ Home Screen থেকে রুমে জয়েন করার জন্য মেথড
+  // রুমে জয়েন করার মেথড
   void joinRoom(String userId, String roomCode) {
     if (socket != null && socket!.connected) {
       socket?.emit('joinRoom', {
@@ -91,12 +88,14 @@ class SocketService {
     }
   }
 
+  // ডাইস রোল পাঠানোর মেথড
   void sendDiceRoll(int diceValue) {
     if (socket != null && socket!.connected) {
       socket?.emit('rollDice', {'diceValue': diceValue});
     }
   }
 
+  // ঘুঁটি চালার মেথড
   void sendMove(String color, int gutiIndex, int nextPos, int diceValue) {
     if (socket != null && socket!.connected) {
       socket?.emit('moveGuti', {
