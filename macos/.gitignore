@@ -1,7 +1,6 @@
-# Flutter-related
-**/Flutter/ephemeral/
-**/Pods/
-
-# Xcode-related
-**/dgph
-**/xcuserdata/
+node_modules/
+.vscode/
+.dart_tool/
+build/
+.packages
+pubspec.lock
