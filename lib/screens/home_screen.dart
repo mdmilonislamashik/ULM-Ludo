@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../services/socket_service.dart';
 import 'ludo_screen.dart';
 
-// ক্লাসের নাম হুবহু 'HomeScreen' হতে হবে যেন main.dart একে খুঁজে পায়
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -15,78 +14,49 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _roomCodeController = TextEditingController();
 
-  int _selectedPlayers = 2; // ডিফল্ট ২ জন প্লেয়ার
+  int _selectedPlayers = 2;
+  bool _isConnecting = false;
+  bool _hasNavigated = false;
 
-  @override
-  void initState() {
-    super.initState();
-    // স্ক্রিন ওপেন হওয়ার সাথে সাথে সকেট লিসেনার সেটআপ করা
-    _initSocketListeners();
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _initSocketListeners() {
-    // এখানে শুধু কানেকশন বা প্রাথমিক লিসেনার হ্যান্ডেল করতে পারেন
-    // লুলো স্ক্রিনে যাওয়ার পর বিস্তারিত লিসেনার একটিভেট হবে
-  }
-
-  void _handleCreateRoom() {
-    final username = _usernameController.text.trim();
-    if (username.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('অনুগ্রহ করে আপনার নাম লিখুন!')),
-      );
-      return;
-    }
-
-    // সকেট সার্ভিস চালু করা এবং রুম তৈরি করা
-    _socketService.connectToServer(
-      userId: username,
-      onRoomUpdated: (roomCode, players) {
-        // রুম আপডেট হলে সরাসরি লুলো স্ক্রিনে নিয়ে যাবে
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => LudoScreen(
-              userId: username,
-              roomCode: roomCode,
-              totalPlayers: _selectedPlayers,
-              allPlayers: players,
-            ),
-          ),
-        );
-      },
-      onTurnUpdate: (_, __) {},
-      onPlayerMoved: (_, __, ___, ____) {},
-      onGameStatus: (_) {},
-      onDiceRolled: (_, __) {},
-    );
-
-    // মেথড কল করা
-    _socketService.createRoom(username, _selectedPlayers);
-    debugPrint('Room Created by $username with $_selectedPlayers players');
-  }
-
-  void _handleJoinRoom() {
+  void _connect({required bool create}) {
     final username = _usernameController.text.trim();
     final roomCode = _roomCodeController.text.trim();
 
-    if (username.isEmpty || roomCode.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('নাম এবং রুম কোড দুটিই দেওয়া আবশ্যক!')),
-      );
+    if (username.isEmpty) {
+      _showMessage('প্রথমে আপনার নাম লিখুন।');
       return;
     }
+    if (!create && !RegExp(r'^\d{4}$').hasMatch(roomCode)) {
+      _showMessage('সঠিক ৪ সংখ্যার রুম কোড লিখুন।');
+      return;
+    }
+    if (_isConnecting) return;
+
+    setState(() {
+      _isConnecting = true;
+      _hasNavigated = false;
+    });
 
     _socketService.connectToServer(
       userId: username,
       onRoomUpdated: (code, players) {
-        Navigator.push(
-          context,
+        if (!mounted || _hasNavigated || code.isEmpty) return;
+        // A room update is broadcast to every member. Only navigate once.
+        _hasNavigated = true;
+        setState(() => _isConnecting = false);
+        Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (context) => LudoScreen(
+            builder: (_) => LudoScreen(
               userId: username,
               roomCode: code,
-              totalPlayers: players.length, // সার্ভার থেকে আসা প্লেয়ার সংখ্যা
+              totalPlayers: create ? _selectedPlayers : players.length,
               allPlayers: players,
             ),
           ),
@@ -94,114 +64,193 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       onTurnUpdate: (_, __) {},
       onPlayerMoved: (_, __, ___, ____) {},
-      onGameStatus: (_) {},
+      onGameStatus: (message) {
+        if (message.isNotEmpty) {
+          if (mounted) setState(() => _isConnecting = false);
+          _showMessage(message);
+        }
+      },
       onDiceRolled: (_, __) {},
     );
 
-    // মেথড কল করা
-    _socketService.joinRoom(username, roomCode);
-    debugPrint('$username Joining Room: $roomCode');
+    if (create) {
+      _socketService.createRoom(username, _selectedPlayers);
+    } else {
+      _socketService.joinRoom(username, roomCode);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    const purple = Color(0xFF5B35B5);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Online Ludo Master'),
-        centerTitle: true,
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(20.0),
+      backgroundColor: const Color(0xFFF5F2FC),
+      body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.casino, size: 80, color: Colors.deepPurple),
-                const SizedBox(height: 30),
-
-                // ইউজারনেম ইনপুট ফীল্ড
-                TextField(
-                  controller: _usernameController,
-                  decoration: const InputDecoration(
-                    labelText: 'আপনার নাম',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.person),
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // প্লেয়ার সংখ্যা সিলেক্ট করার ড্রপডাউন
-                DropdownButtonFormField<int>(
-                  value: _selectedPlayers,
-                  decoration: const InputDecoration(
-                    labelText: 'মোট প্লেয়ার সংখ্যা',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.group),
-                  ),
-                  items: [2, 3, 4].map((int value) {
-                    return DropdownMenuItem<int>(
-                      value: value,
-                      child: Text('$value জন প্লেয়ার'),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    setState(() => _selectedPlayers = val ?? 2);
-                  },
-                ),
-                const SizedBox(height: 20),
-
-                // রুম তৈরি করার বাটন
-                ElevatedButton(
-                  onPressed: _handleCreateRoom,
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50),
-                    backgroundColor: Colors.deepPurple,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('নতুন রুম তৈরি করুন',
-                      style: TextStyle(fontSize: 16)),
-                ),
-
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20.0),
-                  child: Row(
-                    children: [
-                      Expanded(child: Divider()),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 10),
-                        child: Text('অথবা'),
+            padding: const EdgeInsets.all(22),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 28),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF32166F), Color(0xFF7650D5)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
-                      Expanded(child: Divider()),
-                    ],
+                      borderRadius: BorderRadius.circular(28),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x332F176C),
+                          blurRadius: 22,
+                          offset: Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.casino_rounded, color: Colors.white, size: 66),
+                        SizedBox(height: 12),
+                        Text(
+                          'ONLINE LUDO',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 27,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 2,
+                          ),
+                        ),
+                        SizedBox(height: 5),
+                        Text(
+                          'বন্ধুদের সঙ্গে খেলুন, আনন্দ ভাগ করুন',
+                          style: TextStyle(color: Color(0xFFE9E1FF), fontSize: 13),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-
-                // জয়েন করার জন্য রুম কোড ইনপুট ফীল্ড
-                TextField(
-                  controller: _roomCodeController,
-                  decoration: const InputDecoration(
-                    labelText: 'রুম কোড (কোড দিয়ে জয়েন করুন)',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.vpn_key),
+                  const SizedBox(height: 26),
+                  const Text(
+                    'খেলা শুরু করুন',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                   ),
-                ),
-                const SizedBox(height: 20),
-
-                // রুমে জয়েন করার বাটন
-                OutlinedButton(
-                  onPressed: _handleJoinRoom,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50),
-                    side: const BorderSide(color: Colors.deepPurple, width: 2),
-                    foregroundColor: Colors.deepPurple,
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _usernameController,
+                    textCapitalization: TextCapitalization.words,
+                    maxLength: 18,
+                    decoration: InputDecoration(
+                      counterText: '',
+                      labelText: 'আপনার নাম',
+                      prefixIcon: const Icon(Icons.person_outline),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
                   ),
-                  child: const Text('রুম কোড দিয়ে জয়েন করুন',
-                      style: TextStyle(fontSize: 16)),
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<int>(
+                    value: _selectedPlayers,
+                    decoration: InputDecoration(
+                      labelText: 'রুমে মোট খেলোয়াড়',
+                      prefixIcon: const Icon(Icons.groups_2_outlined),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    items: [2, 3, 4]
+                        .map((value) => DropdownMenuItem(
+                              value: value,
+                              child: Text('$value জন খেলোয়াড়'),
+                            ))
+                        .toList(),
+                    onChanged: _isConnecting
+                        ? null
+                        : (value) => setState(() => _selectedPlayers = value ?? 2),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: 54,
+                    child: ElevatedButton.icon(
+                      onPressed: _isConnecting ? null : () => _connect(create: true),
+                      icon: const Icon(Icons.add_circle_outline),
+                      label: const Text('নতুন রুম তৈরি করুন'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: purple,
+                        foregroundColor: Colors.white,
+                        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Row(
+                      children: [
+                        Expanded(child: Divider()),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 14),
+                          child: Text('অথবা রুমে যোগ দিন'),
+                        ),
+                        Expanded(child: Divider()),
+                      ],
+                    ),
+                  ),
+                  TextField(
+                    controller: _roomCodeController,
+                    keyboardType: TextInputType.number,
+                    maxLength: 4,
+                    decoration: InputDecoration(
+                      counterText: '',
+                      labelText: '৪ সংখ্যার রুম কোড',
+                      prefixIcon: const Icon(Icons.key_rounded),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 54,
+                    child: OutlinedButton.icon(
+                      onPressed: _isConnecting ? null : () => _connect(create: false),
+                      icon: const Icon(Icons.login_rounded),
+                      label: const Text('রুম কোড দিয়ে যোগ দিন'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: purple,
+                        side: const BorderSide(color: purple, width: 1.5),
+                        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                    ),
+                  ),
+                  if (_isConnecting) ...[
+                    const SizedBox(height: 18),
+                    const Center(child: CircularProgressIndicator()),
+                    const SizedBox(height: 8),
+                    const Center(child: Text('সার্ভারের সঙ্গে সংযোগ হচ্ছে…')),
+                  ],
+                  const SizedBox(height: 24),
+                  const Text(
+                    'নোট: খেলা শুরু হতে নির্ধারিত সংখ্যক খেলোয়াড়ের যোগ দেওয়া প্রয়োজন।',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.black54, fontSize: 12),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
