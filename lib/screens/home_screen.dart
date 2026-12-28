@@ -102,6 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       },
       onDiceRolled: (_, __) {},
+      onStateSnapshot: (_) {},
     );
 
     if (create) {
