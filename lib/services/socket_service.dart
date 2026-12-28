@@ -10,6 +10,8 @@ class SocketService {
   static const String serverUrl = 'https://online-ludo-ixg3.onrender.com';
   final List<MapEntry<String, dynamic>> _pendingEvents = [];
   bool _isConnecting = false;
+  String? _lastUserId;
+  String? _lastRoomCode;
 
   void connectToServer({
     required String userId,
@@ -18,6 +20,7 @@ class SocketService {
     required Function(String, int, int, int) onPlayerMoved,
     required Function(String) onGameStatus,
     required Function(String, int) onDiceRolled,
+    required Function(Map<String, dynamic>) onStateSnapshot,
   }) {
     final existing = socket;
     if (existing != null) {
@@ -30,6 +33,7 @@ class SocketService {
         onPlayerMoved: onPlayerMoved,
         onGameStatus: onGameStatus,
         onDiceRolled: onDiceRolled,
+        onStateSnapshot: onStateSnapshot,
       );
       if (existing.connected) {
         _isConnecting = false;
@@ -52,6 +56,10 @@ class SocketService {
     newSocket.onConnect((_) {
       _isConnecting = false;
       debugPrint('Connected to Online Ludo server');
+      final hasQueuedJoin = _pendingEvents.any((event) => event.key == 'joinRoom');
+      if (!hasQueuedJoin && _lastUserId != null && _lastRoomCode != null) {
+        newSocket.emit('joinRoom', {'userId': _lastUserId, 'roomCode': _lastRoomCode});
+      }
       _flushPendingEvents();
     });
     newSocket.onDisconnect((_) {
@@ -70,6 +78,7 @@ class SocketService {
       onPlayerMoved: onPlayerMoved,
       onGameStatus: onGameStatus,
       onDiceRolled: onDiceRolled,
+      onStateSnapshot: onStateSnapshot,
     );
     newSocket.connect();
   }
@@ -81,6 +90,7 @@ class SocketService {
       'playerMoved',
       'gameStatus',
       'diceRolled',
+      'stateSnapshot',
     ]) {
       target.off(event);
     }
@@ -94,10 +104,15 @@ class SocketService {
     required Function(String, int, int, int) onPlayerMoved,
     required Function(String) onGameStatus,
     required Function(String, int) onDiceRolled,
+    required Function(Map<String, dynamic>) onStateSnapshot,
   }) {
+    target.on('stateSnapshot', (data) {
+      if (data is Map) onStateSnapshot(Map<String, dynamic>.from(data));
+    });
     target.on('roomUpdated', (data) {
       if (data is! Map) return;
       final roomCode = data['roomCode']?.toString() ?? '';
+      if (roomCode.isNotEmpty) _lastRoomCode = roomCode;
       final players = List<String>.from(data['players'] ?? const []);
       onRoomUpdated(roomCode, players, (data['totalPlayers'] as num?)?.toInt() ?? players.length);
     });
@@ -131,11 +146,14 @@ class SocketService {
     final current = socket;
     if (current?.connected == true) {
       current!.emit(event, data);
-    } else {
+    } else if (event == 'createRoom' || event == 'joinRoom') {
       _pendingEvents.add(MapEntry(event, data));
       if (current == null && !_isConnecting) {
-        debugPrint('Socket is not initialized; event queued: $event');
+        debugPrint('Socket is not initialized; room request queued: $event');
       }
+    } else {
+      // Never replay a stale dice roll or token move after reconnect.
+      debugPrint('Dropped $event because the socket is disconnected; wait for room resync.');
     }
   }
 
@@ -149,6 +167,8 @@ class SocketService {
   }
 
   void createRoom(String userId, int totalPlayers) {
+    _lastUserId = userId;
+    _lastRoomCode = null;
     _emitWhenConnected('createRoom', {
       'userId': userId,
       'totalPlayers': totalPlayers,
@@ -156,6 +176,8 @@ class SocketService {
   }
 
   void joinRoom(String userId, String roomCode) {
+    _lastUserId = userId;
+    _lastRoomCode = roomCode;
     _emitWhenConnected('joinRoom', {
       'userId': userId,
       'roomCode': roomCode,

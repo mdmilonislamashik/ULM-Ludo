@@ -2,9 +2,9 @@ name: Flutter CI
 
 on:
   push:
-    branches: ["main", "premium-ludo-improvements", "feature/separate-feature-pages"]
+    branches: ["main", "premium-ludo-improvements", "feature/separate-feature-pages", "feature/server-state-sync"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "premium-ludo-improvements"]
 
 jobs:
   build:
