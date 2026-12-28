@@ -10,6 +10,8 @@ class SocketService {
   static const String serverUrl = 'https://online-ludo-ixg3.onrender.com';
   final List<MapEntry<String, dynamic>> _pendingEvents = [];
   bool _isConnecting = false;
+  String? _lastUserId;
+  String? _lastRoomCode;
 
   void connectToServer({
     required String userId,
@@ -54,6 +56,9 @@ class SocketService {
     newSocket.onConnect((_) {
       _isConnecting = false;
       debugPrint('Connected to Online Ludo server');
+      if (_lastUserId != null && _lastRoomCode != null) {
+        newSocket.emit('joinRoom', {'userId': _lastUserId, 'roomCode': _lastRoomCode});
+      }
       _flushPendingEvents();
     });
     newSocket.onDisconnect((_) {
@@ -106,6 +111,7 @@ class SocketService {
     target.on('roomUpdated', (data) {
       if (data is! Map) return;
       final roomCode = data['roomCode']?.toString() ?? '';
+      if (roomCode.isNotEmpty) _lastRoomCode = roomCode;
       final players = List<String>.from(data['players'] ?? const []);
       onRoomUpdated(roomCode, players, (data['totalPlayers'] as num?)?.toInt() ?? players.length);
     });
@@ -157,6 +163,8 @@ class SocketService {
   }
 
   void createRoom(String userId, int totalPlayers) {
+    _lastUserId = userId;
+    _lastRoomCode = null;
     _emitWhenConnected('createRoom', {
       'userId': userId,
       'totalPlayers': totalPlayers,
@@ -164,6 +172,8 @@ class SocketService {
   }
 
   void joinRoom(String userId, String roomCode) {
+    _lastUserId = userId;
+    _lastRoomCode = roomCode;
     _emitWhenConnected('joinRoom', {
       'userId': userId,
       'roomCode': roomCode,
