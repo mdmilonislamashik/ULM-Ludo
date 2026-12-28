@@ -72,7 +72,7 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   String get _activeLocalPlayer =>
-      widget.allPlayers[_currentTurnIndex.clamp(0, widget.allPlayers.length - 1)];
+      widget.allPlayers[_currentTurnIndex];
 
   bool _hasAnyMove(String color, int dice) =>
       List.generate(4, (i) => i).any((i) => _isGutiMovable(color, i, dice));
