@@ -1,7 +1,3 @@
-// server.js এর একদম শুরুতে app.use এর নিচে এটি দিন:
-app.get('/', (req, res) => {
-  res.send('Online Ludo Server is running successfully!');
-});
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -9,70 +5,160 @@ const { Server } = require('socket.io');
 const app = express();
 const server = http.createServer(app);
 
-// CORS এবং সকেট কনফিগারেশন
-const io = new Server(server, {
-    cors: {
-        origin: "*",
-        methods: ["GET", "POST"]
-    }
+app.get('/', (_req, res) => {
+  res.status(200).send('Online Ludo Server is running successfully!');
 });
 
-let rooms = {};
+const io = new Server(server, {
+  cors: { origin: '*', methods: ['GET', 'POST'] },
+});
+
+const rooms = new Map();
+const COLORS = ['blue', 'red', 'green', 'yellow'];
+
+function emitRoomStatus(room) {
+  io.to(room.roomCode).emit('roomUpdated', {
+    roomCode: room.roomCode,
+    players: room.players.map((player) => player.userId),
+  });
+}
+
+function emitTurn(room) {
+  if (room.players.length < 2) return;
+  const activePlayer = room.players[room.currentTurn]?.userId;
+  io.to(room.roomCode).emit('turnUpdate', { activePlayer });
+}
+
+function sendStatus(socket, message) {
+  socket.emit('gameStatus', { message });
+}
 
 io.on('connection', (socket) => {
-    console.log(`🔌 নতুন প্লেয়ার কানেক্ট হয়েছে: ${socket.id}`);
+  console.log('Player connected:', socket.id);
 
-    // ফ্লাটারের SocketService এর সাথে ইভেন্ট নাম মিলানো হলো
-    socket.on('createRoom', (data) => {
-        const roomCode = Math.floor(1000 + Math.random() * 9000).toString();
-        
-        rooms[roomCode] = {
-            roomCode: roomCode,
-            players: [data.userId], // ইউজার আইডি সেভ রাখা
-            maxPlayers: data.totalPlayers || 2,
-            currentTurn: 0
-        };
+  socket.on('createRoom', (data = {}) => {
+    const userId = String(data.userId || '').trim();
+    const maxPlayers = Number(data.totalPlayers || 2);
+    if (!userId || ![2, 3, 4].includes(maxPlayers)) {
+      return sendStatus(socket, 'নাম অথবা প্লেয়ার সংখ্যা সঠিক নয়।');
+    }
 
-        socket.join(roomCode);
-        console.log(`🏠 রুম তৈরি: ${roomCode} বাই ${data.userId}`);
-        
-        socket.emit('roomUpdated', {
-            roomCode: roomCode,
-            players: rooms[roomCode].players
-        });
+    let roomCode;
+    do {
+      roomCode = String(Math.floor(1000 + Math.random() * 9000));
+    } while (rooms.has(roomCode));
+
+    const room = {
+      roomCode,
+      maxPlayers,
+      players: [{ userId, socketId: socket.id }],
+      currentTurn: 0,
+      pendingDice: null,
+    };
+    rooms.set(roomCode, room);
+    socket.data.roomCode = roomCode;
+    socket.join(roomCode);
+    emitRoomStatus(room);
+    sendStatus(socket, 'রুম তৈরি হয়েছে। অন্য খেলোয়াড়দের যোগ দেওয়ার অপেক্ষায়…');
+  });
+
+  socket.on('joinRoom', (data = {}) => {
+    const roomCode = String(data.roomCode || '').trim();
+    const userId = String(data.userId || '').trim();
+    const room = rooms.get(roomCode);
+
+    if (!userId) return sendStatus(socket, 'আপনার নাম লিখুন।');
+    if (!room) return sendStatus(socket, 'রুম কোডটি সঠিক নয়।');
+    if (room.players.some((player) => player.userId === userId)) {
+      return sendStatus(socket, 'এই নামে একজন খেলোয়াড় ইতিমধ্যে রুমে আছেন।');
+    }
+    if (room.players.length >= room.maxPlayers) {
+      return sendStatus(socket, 'রুমটি পূর্ণ!');
+    }
+
+    room.players.push({ userId, socketId: socket.id });
+    socket.data.roomCode = roomCode;
+    socket.join(roomCode);
+    emitRoomStatus(room);
+
+    if (room.players.length === room.maxPlayers) {
+      io.to(roomCode).emit('gameStatus', { message: 'সব খেলোয়াড় যোগ দিয়েছেন। খেলা শুরু!' });
+      emitTurn(room);
+    }
+  });
+
+  socket.on('rollDice', (data = {}) => {
+    const room = rooms.get(String(data.roomCode || socket.data.roomCode || ''));
+    if (!room || room.players.length !== room.maxPlayers) {
+      return sendStatus(socket, 'সব খেলোয়াড় যোগ দেওয়ার পর দান চালুন।');
+    }
+    const active = room.players[room.currentTurn];
+    if (!active || active.socketId !== socket.id) {
+      return sendStatus(socket, 'এখন আপনার চাল নয়।');
+    }
+    if (room.pendingDice !== null) return sendStatus(socket, 'আগে ঘুঁটি চালুন।');
+
+    const diceValue = Math.floor(Math.random() * 6) + 1;
+    room.pendingDice = { playerId: active.userId, diceValue };
+    io.to(room.roomCode).emit('diceRolled', {
+      playerId: active.userId,
+      diceValue,
+    });
+  });
+
+  socket.on('moveGuti', (data = {}) => {
+    const room = rooms.get(String(data.roomCode || socket.data.roomCode || ''));
+    if (!room || room.pendingDice === null) return sendStatus(socket, 'আগে দান চালুন।');
+
+    const active = room.players[room.currentTurn];
+    if (!active || active.socketId !== socket.id ||
+        room.pendingDice.playerId !== active.userId) {
+      return sendStatus(socket, 'এখন আপনার চাল নয়।');
+    }
+
+    const gutiIndex = Number(data.gutiIndex);
+    const nextPosition = Number(data.nextPosition);
+    const diceValue = Number(data.diceValue);
+    const color = COLORS[room.currentTurn];
+
+    if (data.color !== color || !Number.isInteger(gutiIndex) ||
+        gutiIndex < 0 || gutiIndex > 3 ||
+        diceValue !== room.pendingDice.diceValue ||
+        !Number.isInteger(nextPosition) || nextPosition < 1 || nextPosition > 57) {
+      return sendStatus(socket, 'ঘুঁটির চালটি গ্রহণ করা যায়নি। আবার চেষ্টা করুন।');
+    }
+
+    io.to(room.roomCode).emit('playerMoved', {
+      color,
+      gutiIndex,
+      newPosition: nextPosition,
+      diceValue,
     });
 
-    socket.on('joinRoom', (data) => {
-        const { roomCode, userId } = data;
-        
-        if (rooms[roomCode]) {
-            if (rooms[roomCode].players.length < rooms[roomCode].maxPlayers) {
-                rooms[roomCode].players.push(userId);
-                socket.join(roomCode);
-                
-                io.to(roomCode).emit('roomUpdated', {
-                    roomCode: roomCode,
-                    players: rooms[roomCode].players
-                });
-            } else {
-                socket.emit('gameStatus', { message: "⚠️ রুমটি ফুল!" });
-            }
-        } else {
-            socket.emit('gameStatus', { message: "❌ ভুল রুম কোড!" });
-        }
-    });
+    room.pendingDice = null;
+    if (diceValue !== 6) room.currentTurn = (room.currentTurn + 1) % room.players.length;
+    emitTurn(room);
+  });
 
-    socket.on('moveGuti', (data) => {
-        socket.to(data.roomCode).emit('playerMoved', data);
-    });
-
-    socket.on('disconnect', () => {
-        console.log(`❌ ডিসকানেক্ট: ${socket.id}`);
-    });
+  socket.on('disconnect', () => {
+    const roomCode = socket.data.roomCode;
+    const room = rooms.get(roomCode);
+    if (room) {
+      room.players = room.players.filter((player) => player.socketId !== socket.id);
+      if (room.players.length === 0) {
+        rooms.delete(roomCode);
+      } else {
+        room.currentTurn = room.currentTurn % room.players.length;
+        room.pendingDice = null;
+        emitRoomStatus(room);
+        emitTurn(room);
+      }
+    }
+    console.log('Player disconnected:', socket.id);
+  });
 });
 
-// রেন্ডার বা যেকোনো হোস্টিংয়ের জন্য পোর্ট সেটআপ
 const PORT = process.env.PORT || 38031;
 server.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 সার্ভার রানিং পোর্ট ${PORT}-এ`);
+  console.log(`Online Ludo server listening on port ${PORT}`);
 });
