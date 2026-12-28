@@ -54,6 +54,7 @@ io.on('connection', (socket) => {
       players: [{ userId, socketId: socket.id }],
       currentTurn: 0,
       pendingDice: null,
+      positions: Object.fromEntries(COLORS.map((color) => [color, [0, 0, 0, 0]])),
     };
     rooms.set(roomCode, room);
     socket.data.roomCode = roomCode;
@@ -136,11 +137,28 @@ io.on('connection', (socket) => {
     const diceValue = Number(data.diceValue);
     const color = COLORS[room.currentTurn];
 
+    const currentPosition = room.positions[color][gutiIndex];
+    const expectedPosition = currentPosition === 0
+      ? (diceValue === 6 ? 1 : -1)
+      : currentPosition + diceValue;
+
     if (data.color !== color || !Number.isInteger(gutiIndex) ||
         gutiIndex < 0 || gutiIndex > 3 ||
         diceValue !== room.pendingDice.diceValue ||
-        !Number.isInteger(nextPosition) || nextPosition < 1 || nextPosition > 57) {
+        !Number.isInteger(nextPosition) || nextPosition !== expectedPosition ||
+        nextPosition < 1 || nextPosition > 57) {
       return sendStatus(socket, 'ঘুঁটির চালটি গ্রহণ করা যায়নি। আবার চেষ্টা করুন।');
+    }
+
+    room.positions[color][gutiIndex] = nextPosition;
+    const safeZones = [1, 9, 14, 22, 27, 35, 40, 48];
+    if (!safeZones.includes(nextPosition)) {
+      for (const otherColor of COLORS) {
+        if (otherColor === color) continue;
+        room.positions[otherColor] = room.positions[otherColor].map((position) =>
+          position === nextPosition ? 0 : position
+        );
+      }
     }
 
     io.to(room.roomCode).emit('playerMoved', {
