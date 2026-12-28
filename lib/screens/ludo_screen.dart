@@ -187,145 +187,217 @@ class _LudoScreenState extends State<LudoScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: const Color(0xFF0B1022),
       appBar: AppBar(
-        title: Text('রুম কোড: ${widget.roomCode}'),
-        centerTitle: true,
-        backgroundColor: Colors.deepPurple.shade700,
-        foregroundColor: Colors.white,
-        elevation: 4,
-      ),
-      body: SingleChildScrollView(
-        child: Column(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 15),
-
-            // 📢 টার্ন মেসেজ ইউআই
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              decoration: BoxDecoration(
-                color:
-                    _isMyTurn ? Colors.green.shade50 : Colors.blueGrey.shade50,
-                borderRadius: BorderRadius.circular(30),
-                border: Border.all(
-                    color: _isMyTurn ? Colors.green : Colors.blueGrey.shade300,
-                    width: 1.5),
-              ),
-              child: Text(
-                _statusMessage,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: _isMyTurn
-                        ? Colors.green.shade900
-                        : Colors.blueGrey.shade900),
-              ),
+            const Text('ULM LUDO', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.8)),
+            Text('ROOM  ${widget.roomCode}', style: const TextStyle(fontSize: 10, color: Color(0xFFD2C9FF), letterSpacing: 1.5)),
+          ],
+        ),
+        centerTitle: false,
+        backgroundColor: const Color(0xFF17183B),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        actions: [
+          Container(
+            margin: const EdgeInsets.only(right: 14, top: 10, bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF29264F),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFF6455A7)),
             ),
-            const SizedBox(height: 15),
-
-            // 🎲 ১৫x১৫ লুডু বোর্ড গ্রিড
-            Center(
-              child: Container(
-                width: 360,
-                height: 360,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                        color: Colors.black26,
-                        blurRadius: 10,
-                        offset: Offset(0, 5))
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Expanded(
-                      flex: 6,
-                      child: Row(
-                        children: [
-                          _buildHomeCorner(Colors.green, 'green',
-                              isVisible: _selectedTotalPlayers >= 3),
-                          _buildVerticalPath(isTop: true),
-                          _buildHomeCorner(Colors.yellow, 'yellow',
-                              isVisible: _selectedTotalPlayers == 4),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Row(
-                        children: [
-                          _buildHorizontalPath(isLeft: true),
-                          _buildCenterHome(),
-                          _buildHorizontalPath(isLeft: false),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      flex: 6,
-                      child: Row(
-                        children: [
-                          _buildHomeCorner(Colors.blue, 'blue',
-                              isVisible: true),
-                          _buildVerticalPath(isTop: false),
-                          _buildHomeCorner(Colors.red, 'red', isVisible: true),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 25),
-
-            // 🎲 ৩ডি ডাইস বাটন
-            GestureDetector(
-              onTap: (_isMyTurn && !_isRolling && !_hasRolledDice)
-                  ? _handleDiceRoll
-                  : null,
-              child: Container(
-                decoration: BoxDecoration(
-                  boxShadow: [
-                    BoxShadow(
-                        color: Colors.deepPurple.withOpacity(0.3),
-                        blurRadius: 12,
-                        offset: const Offset(0, 6))
-                  ],
-                ),
-                child: Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18)),
-                  color: (_isMyTurn && !_hasRolledDice)
-                      ? Colors.deepPurple.shade600
-                      : Colors.grey.shade400,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 45, vertical: 15),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_getDiceIcon(_diceValue),
-                            style: const TextStyle(
-                                fontSize: 42, color: Colors.white)),
-                        const SizedBox(width: 15),
-                        Text(
-                          _isRolling ? "রোল হচ্ছে..." : "পয়েন্ট: $_diceValue",
-                          style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white),
+            child: Row(children: [
+              const Icon(Icons.people_alt_rounded, color: Color(0xFFFFD77A), size: 15),
+              const SizedBox(width: 6),
+              Text('${widget.allPlayers.length}/${widget.totalPlayers}',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ],
+      ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF17183B), Color(0xFF0B1022), Color(0xFF15112C)],
+          ),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final boardSize = (constraints.maxWidth - 28).clamp(280.0, 470.0).toDouble();
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Column(
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: _isMyTurn
+                              ? const [Color(0xFF1C694F), Color(0xFF153D43)]
+                              : const [Color(0xFF292B55), Color(0xFF20223F)],
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: _isMyTurn ? const Color(0xFF62E6B1) : const Color(0xFF555783),
+                            width: 1.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: (_isMyTurn ? const Color(0xFF39D6A0) : Colors.black).withOpacity(.18),
+                              blurRadius: 18, offset: const Offset(0, 7),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                        child: Row(children: [
+                          Icon(_isMyTurn ? Icons.sports_esports_rounded : Icons.hourglass_top_rounded,
+                            color: _isMyTurn ? const Color(0xFF8CFFD0) : const Color(0xFFFFD77A), size: 22),
+                          const SizedBox(width: 11),
+                          Expanded(child: Text(_statusMessage,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700))),
+                        ]),
+                      ),
+                      const SizedBox(height: 20),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(23),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFFFFE7A0), Color(0xFFB77B36), Color(0xFF68442D)],
+                          ),
+                          border: Border.all(color: const Color(0xFFFFE8B4), width: 1.2),
+                          boxShadow: const [
+                            BoxShadow(color: Color(0x99000000), blurRadius: 28, offset: Offset(0, 16)),
+                            BoxShadow(color: Color(0xFF543725), blurRadius: 0, offset: Offset(0, 7)),
+                          ],
+                        ),
+                        child: Container(
+                          width: boardSize,
+                          height: boardSize,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8F7F1),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFF5A452E), width: 1.4),
+                            boxShadow: const [
+                              BoxShadow(color: Color(0x55000000), blurRadius: 10, offset: Offset(0, 4)),
+                            ],
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              Expanded(
+                                flex: 6,
+                                child: Row(children: [
+                                  _buildHomeCorner(Colors.green, 'green', isVisible: _selectedTotalPlayers >= 3),
+                                  _buildVerticalPath(isTop: true),
+                                  _buildHomeCorner(Colors.yellow, 'yellow', isVisible: _selectedTotalPlayers == 4),
+                                ]),
+                              ),
+                              Expanded(
+                                flex: 3,
+                                child: Row(children: [
+                                  _buildHorizontalPath(isLeft: true),
+                                  _buildCenterHome(),
+                                  _buildHorizontalPath(isLeft: false),
+                                ]),
+                              ),
+                              Expanded(
+                                flex: 6,
+                                child: Row(children: [
+                                  _buildHomeCorner(Colors.blue, 'blue', isVisible: true),
+                                  _buildVerticalPath(isTop: false),
+                                  _buildHomeCorner(Colors.red, 'red', isVisible: true),
+                                ]),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 25),
+                      GestureDetector(
+                        onTap: (_isMyTurn && !_isRolling && !_hasRolledDice) ? _handleDiceRoll : null,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          padding: const EdgeInsets.fromLTRB(23, 13, 27, 17),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(22),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: (_isMyTurn && !_hasRolledDice)
+                                ? const [Color(0xFFB6A3FF), Color(0xFF7959E8), Color(0xFF4930A4)]
+                                : const [Color(0xFF55566F), Color(0xFF35364E)],
+                            ),
+                            border: Border.all(color: const Color(0xFFC9BBFF).withOpacity(.5)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF070916).withOpacity(.7),
+                                blurRadius: 0, offset: const Offset(0, 7),
+                              ),
+                              BoxShadow(
+                                color: const Color(0xFF8B70F5).withOpacity(.28),
+                                blurRadius: 22, offset: const Offset(0, 9),
+                              ),
+                            ],
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Container(
+                              width: 66, height: 66,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(17),
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [Colors.white, Color(0xFFE2DFFF), Color(0xFFB7ACF3)],
+                                ),
+                                border: Border.all(color: Colors.white, width: 2),
+                                boxShadow: const [
+                                  BoxShadow(color: Color(0xFF45358D), blurRadius: 0, offset: Offset(0, 5)),
+                                  BoxShadow(color: Color(0x557B66E8), blurRadius: 12, offset: Offset(0, 4)),
+                                ],
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(_getDiceIcon(_diceValue),
+                                style: const TextStyle(fontSize: 43, color: Color(0xFF33265E), shadows: [
+                                  Shadow(color: Color(0x557A6DAA), blurRadius: 3, offset: Offset(1, 2)),
+                                ])),
+                            ),
+                            const SizedBox(width: 16),
+                            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(_isRolling ? 'ROLLING…' : 'DICE ROLL',
+                                style: const TextStyle(color: Color(0xFFE5DEFF), fontSize: 10, letterSpacing: 2, fontWeight: FontWeight.w800)),
+                              const SizedBox(height: 4),
+                              Text(_isRolling ? 'দান ঘুরছে' : 'পয়েন্ট: $_diceValue',
+                                style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+                              const SizedBox(height: 2),
+                              Text(_isMyTurn && !_hasRolledDice ? 'ট্যাপ করে দান চালুন' : 'আপনার চালের অপেক্ষা',
+                                style: const TextStyle(color: Color(0xFFD5CCFF), fontSize: 10)),
+                            ]),
+                          ]),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text('ULM LUDO  •  ONLINE MATCH',
+                        style: TextStyle(color: Colors.white.withOpacity(.35), fontSize: 10,
+                          letterSpacing: 1.8, fontWeight: FontWeight.w800)),
+                    ],
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-          ],
+            );
+          },
         ),
       ),
     );
