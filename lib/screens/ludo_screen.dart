@@ -8,6 +8,7 @@ class LudoScreen extends StatefulWidget {
   final String roomCode;
   final int totalPlayers;
   final List<String> allPlayers;
+  final bool isComputerMode;
 
   const LudoScreen({
     super.key,
@@ -15,6 +16,7 @@ class LudoScreen extends StatefulWidget {
     required this.roomCode,
     required this.totalPlayers,
     required this.allPlayers,
+    this.isComputerMode = false,
   });
 
   @override
@@ -46,6 +48,9 @@ class _LudoScreenState extends State<LudoScreen> {
   Timer? _diceResponseTimer;
   String _statusMessage = "গেম শুরু হয়েছে!";
   Timer? _diceTimer;
+  Timer? _aiTimer;
+  int _currentTurnIndex = 0;
+  bool _gameFinished = false;
 
   @override
   void initState() {
@@ -58,7 +63,125 @@ class _LudoScreenState extends State<LudoScreen> {
     int myIndex = widget.allPlayers.indexOf(widget.userId);
     myColor = colorsList[myIndex == -1 ? 0 : myIndex];
 
-    _listenGameEvents();
+    if (widget.isComputerMode) {
+      _isMyTurn = true;
+      _statusMessage = 'আপনার চাল! দান চালুন। 🎲';
+    } else {
+      _listenGameEvents();
+    }
+  }
+
+  String get _activeLocalPlayer =>
+      widget.allPlayers[_currentTurnIndex];
+
+  bool _hasAnyMove(String color, int dice) =>
+      List.generate(4, (i) => i).any((i) => _isGutiMovable(color, i, dice));
+
+  void _rollLocalDice() {
+    if (_gameFinished || !_isMyTurn || _isRolling || _hasRolledDice) return;
+    final value = Random().nextInt(6) + 1;
+    _animateDice(value, () {
+      if (!mounted) return;
+      setState(() {
+        _hasRolledDice = true;
+        _statusMessage = _hasAnyMove(myColor, value)
+            ? (value == 6 ? 'ছক্কা! একটি ঘুঁটি বেছে নিন। ✨' : 'হাইলাইট করা ঘুঁটি বেছে নিন।')
+            : 'এই দানে কোনো ঘুঁটি চালানো যাবে না।';
+      });
+      if (!_hasAnyMove(myColor, value)) {
+        _aiTimer = Timer(const Duration(milliseconds: 700), _advanceLocalTurn);
+      }
+    });
+  }
+
+  void _advanceLocalTurn() {
+    if (!mounted || _gameFinished) return;
+    setState(() {
+      _currentTurnIndex = (_currentTurnIndex + 1) % widget.allPlayers.length;
+      _isMyTurn = _currentTurnIndex == 0;
+      _hasRolledDice = false;
+      _isRolling = false;
+      _statusMessage = _isMyTurn
+          ? 'আপনার চাল! দান চালুন। 🎲'
+          : '${_activeLocalPlayer} দান চালছে…';
+    });
+    if (!_isMyTurn) _scheduleComputerTurn();
+  }
+
+  void _scheduleComputerTurn() {
+    _aiTimer?.cancel();
+    _aiTimer = Timer(const Duration(milliseconds: 850), _playComputerTurn);
+  }
+
+  void _playComputerTurn() {
+    if (!mounted || !widget.isComputerMode || _isMyTurn || _gameFinished) return;
+    final color = colorsList[_currentTurnIndex];
+    final value = Random().nextInt(6) + 1;
+    _animateDice(value, () {
+      if (!mounted) return;
+      setState(() {
+        _hasRolledDice = true;
+        _statusMessage = '${_activeLocalPlayer} দান পেয়েছে: $value';
+      });
+      final candidates = <int>[
+        for (var i = 0; i < 4; i++)
+          if (_isGutiMovable(color, i, value)) i,
+      ];
+      if (candidates.isEmpty) {
+        _aiTimer = Timer(const Duration(milliseconds: 650), _advanceLocalTurn);
+        return;
+      }
+
+      int scoreMove(int index) {
+        final oldPos = _gutiPositions[color]![index];
+        final nextPos = oldPos == 0 ? 1 : oldPos + value;
+        var score = nextPos * 2;
+        if (oldPos == 0 && value == 6) score += 35;
+        if (![1, 9, 14, 22, 27, 35, 40, 48].contains(nextPos)) {
+          for (final entry in _gutiPositions.entries) {
+            if (entry.key != color && entry.value.contains(nextPos)) score += 45;
+          }
+        }
+        if (nextPos == maxPosition) score += 100;
+        return score;
+      }
+
+      candidates.sort((a, b) => scoreMove(b).compareTo(scoreMove(a)));
+      _aiTimer = Timer(const Duration(milliseconds: 700), () {
+        if (mounted) _completeLocalMove(color, candidates.first, value);
+      });
+    });
+  }
+
+  void _completeLocalMove(String color, int index, int diceValue) {
+    if (!mounted || _gameFinished) return;
+    final oldPos = _gutiPositions[color]![index];
+    final nextPos = oldPos == 0 ? 1 : oldPos + diceValue;
+    setState(() {
+      _gutiPositions[color]![index] = nextPos;
+      _statusMessage = '${color.toUpperCase()} ঘুঁটি চালেছে।';
+    });
+    _checkGutiCut(color, nextPos);
+
+    if (_gutiPositions[color]!.every((position) => position == maxPosition)) {
+      setState(() {
+        _gameFinished = true;
+        _statusMessage = color == myColor
+            ? 'অভিনন্দন! আপনি গেম জিতেছেন! 🏆'
+            : '${_activeLocalPlayer} গেম জিতেছে!';
+      });
+      return;
+    }
+    if (diceValue == 6) {
+      setState(() {
+        _hasRolledDice = false;
+        _isMyTurn = _currentTurnIndex == 0;
+        _statusMessage = _isMyTurn ? 'ছক্কা! আবার আপনার চাল।' : '${_activeLocalPlayer} আবার খেলছে…';
+      });
+      if (!_isMyTurn) _scheduleComputerTurn();
+    } else {
+      _advanceLocalTurn();
+    }
   }
 
   void _listenGameEvents() {
@@ -178,6 +301,10 @@ class _LudoScreenState extends State<LudoScreen> {
 
   void _handleDiceRoll() {
     if (!_isMyTurn || _isRolling || _hasRolledDice || _isAwaitingDiceResult) return;
+    if (widget.isComputerMode) {
+      _rollLocalDice();
+      return;
+    }
 
     setState(() {
       _isAwaitingDiceResult = true;
@@ -222,9 +349,12 @@ class _LudoScreenState extends State<LudoScreen> {
     if (!_isMyTurn || !_hasRolledDice || color != myColor) return;
     if (!_isGutiMovable(color, gutiIndex, _diceValue)) return;
 
+    if (widget.isComputerMode) {
+      _completeLocalMove(color, gutiIndex, _diceValue);
+      return;
+    }
     int currentPos = _gutiPositions[color]![gutiIndex];
     int nextPos = currentPos == 0 ? 1 : currentPos + _diceValue;
-    // সার্ভারে মুভমেন্ট পাঠানো
     _socketService.sendMove(widget.roomCode, myColor, gutiIndex, nextPos, _diceValue);
   }
 
@@ -232,7 +362,8 @@ class _LudoScreenState extends State<LudoScreen> {
   void dispose() {
     _diceTimer?.cancel();
     _diceResponseTimer?.cancel();
-    _socketService.disconnect();
+    _aiTimer?.cancel();
+    if (!widget.isComputerMode) _socketService.disconnect();
     super.dispose();
   }
 
@@ -245,7 +376,7 @@ class _LudoScreenState extends State<LudoScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('ULM LUDO', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.8)),
-            Text('ROOM  ${widget.roomCode}', style: const TextStyle(fontSize: 10, color: Color(0xFFD2C9FF), letterSpacing: 1.5)),
+            Text(widget.isComputerMode ? 'COMPUTER MATCH' : 'ROOM  ${widget.roomCode}', style: const TextStyle(fontSize: 10, color: Color(0xFFD2C9FF), letterSpacing: 1.5)),
           ],
         ),
         centerTitle: false,
@@ -264,7 +395,7 @@ class _LudoScreenState extends State<LudoScreen> {
             child: Row(children: [
               const Icon(Icons.people_alt_rounded, color: Color(0xFFFFD77A), size: 15),
               const SizedBox(width: 6),
-              Text('${widget.allPlayers.length}/${widget.totalPlayers}',
+              Text(widget.isComputerMode ? '${widget.allPlayers.length} PLAYERS' : '${widget.allPlayers.length}/${widget.totalPlayers}',
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
             ]),
           ),

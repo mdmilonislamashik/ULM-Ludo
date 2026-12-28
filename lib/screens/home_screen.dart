@@ -15,6 +15,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _roomCodeController = TextEditingController();
 
   int _selectedPlayers = 2;
+  int _selectedBots = 1;
   bool _isConnecting = false;
   bool _hasNavigated = false;
 
@@ -27,6 +28,27 @@ class _HomeScreenState extends State<HomeScreen> {
         behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xFF25264A),
       ));
+  }
+
+  void _startComputerGame() {
+    final username = _usernameController.text.trim();
+    if (username.isEmpty) {
+      _showMessage('প্রথমে আপনার নাম লিখুন।');
+      return;
+    }
+    final players = <String>[
+      username,
+      for (var i = 1; i <= _selectedBots; i++) 'কম্পিউটার $i',
+    ];
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => LudoScreen(
+        userId: username,
+        roomCode: 'OFFLINE',
+        totalPlayers: players.length,
+        allPlayers: players,
+        isComputerMode: true,
+      ),
+    ));
   }
 
   void _connect({required bool create}) {
@@ -200,6 +222,61 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                       decoration: _fieldDecoration('আপনার নাম', Icons.person_outline_rounded).copyWith(counterText: ''),
                     ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF202247),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFF6658A5)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Row(children: [
+                            Icon(Icons.smart_toy_rounded, color: Color(0xFFFFD77A)),
+                            SizedBox(width: 9),
+                            Text('কম্পিউটারের সঙ্গে খেলুন',
+                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                          ]),
+                          const SizedBox(height: 7),
+                          const Text('আপনি একজন খেলোয়াড়, বাকি ১–৩ জন AI প্রতিপক্ষ।',
+                            style: TextStyle(color: Color(0xFFB8B7D5), fontSize: 12)),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<int>(
+                            value: _selectedBots,
+                            dropdownColor: const Color(0xFF202247),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                            decoration: _fieldDecoration('কম্পিউটার প্রতিপক্ষ', Icons.computer_rounded),
+                            items: [1, 2, 3].map((value) => DropdownMenuItem(
+                              value: value, child: Text('$value জন কম্পিউটার'),
+                            )).toList(),
+                            onChanged: (value) => setState(() => _selectedBots = value ?? 1),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            height: 52,
+                            child: ElevatedButton.icon(
+                              onPressed: _startComputerGame,
+                              icon: const Icon(Icons.play_arrow_rounded),
+                              label: const Text('কম্পিউটারের সঙ্গে খেলুন'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF7959E8),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    const Row(children: [
+                      Expanded(child: Divider(color: Color(0xFF3A3B60))),
+                      Padding(padding: EdgeInsets.symmetric(horizontal: 12),
+                        child: Text('অনলাইন মাল্টিপ্লেয়ার', style: TextStyle(color: Color(0xFFA6A5C6), fontSize: 12))),
+                      Expanded(child: Divider(color: Color(0xFF3A3B60))),
+                    ]),
                     const SizedBox(height: 14),
                     DropdownButtonFormField<int>(
                       value: _selectedPlayers,
