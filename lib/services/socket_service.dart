@@ -56,7 +56,8 @@ class SocketService {
     newSocket.onConnect((_) {
       _isConnecting = false;
       debugPrint('Connected to Online Ludo server');
-      if (_lastUserId != null && _lastRoomCode != null) {
+      final hasQueuedJoin = _pendingEvents.any((event) => event.key == 'joinRoom');
+      if (!hasQueuedJoin && _lastUserId != null && _lastRoomCode != null) {
         newSocket.emit('joinRoom', {'userId': _lastUserId, 'roomCode': _lastRoomCode});
       }
       _flushPendingEvents();
