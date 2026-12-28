@@ -17,7 +17,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int _selectedPlayers = 2;
   bool _playWithComputer = true;
-  bool _playWithComputer = true;
   int _selectedBots = 1;
   bool _isConnecting = false;
   bool _hasNavigated = false;
@@ -302,7 +301,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
-                    if (!_playWithComputer) ...[
                     if (!_playWithComputer) ...[
                     const SizedBox(height: 22),
                     const Row(children: [
