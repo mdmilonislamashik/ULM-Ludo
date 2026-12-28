@@ -162,6 +162,10 @@ class SocketService {
     });
   }
 
+  void skipTurn(String roomCode) {
+    _emitWhenConnected('skipTurn', {'roomCode': roomCode});
+  }
+
   void sendDiceRoll(String roomCode) {
     _emitWhenConnected('rollDice', {'roomCode': roomCode});
   }
