@@ -7,8 +7,9 @@ class SocketService {
   SocketService._internal();
 
   socket_io.Socket? socket;
-  // রেন্ডার সার্ভার লিঙ্ক এখানে সেট করা হয়েছে
   static const String serverUrl = 'https://online-ludo-ixg3.onrender.com';
+  final List<MapEntry<String, dynamic>> _pendingEvents = [];
+  bool _isConnecting = false;
 
   void connectToServer({
     required String userId,
@@ -18,96 +19,174 @@ class SocketService {
     required Function(String) onGameStatus,
     required Function(String, int) onDiceRolled,
   }) {
-    // সার্ভারের সাথে কানেকশন তৈরি
-    socket = socket_io.io(
-        serverUrl,
-        socket_io.OptionBuilder()
-            .setTransports(['websocket'])
-            .enableAutoConnect()
-            .build());
+    final existing = socket;
+    if (existing != null) {
+      _removeGameListeners(existing);
+      _attachGameListeners(
+        existing,
+        userId: userId,
+        onRoomUpdated: onRoomUpdated,
+        onTurnUpdate: onTurnUpdate,
+        onPlayerMoved: onPlayerMoved,
+        onGameStatus: onGameStatus,
+        onDiceRolled: onDiceRolled,
+      );
+      if (existing.connected) {
+        _isConnecting = false;
+        _flushPendingEvents();
+      }
+      return;
+    }
 
-    socket?.connect();
+    final newSocket = socket_io.io(
+      serverUrl,
+      socket_io.OptionBuilder()
+          .setTransports(['websocket'])
+          .disableAutoConnect()
+          .enableReconnection()
+          .build(),
+    );
+    socket = newSocket;
+    _isConnecting = true;
 
-    socket?.onConnect((_) {
-      debugPrint('✅ সকেট সার্ভারের সাথে সফলভাবে সংযুক্ত হয়েছে!');
-      socket?.emit('joinGame', {'userId': userId});
+    newSocket.onConnect((_) {
+      _isConnecting = false;
+      debugPrint('Connected to Online Ludo server');
+      _flushPendingEvents();
+    });
+    newSocket.onDisconnect((_) {
+      _isConnecting = true;
+      debugPrint('Disconnected from Online Ludo server');
+    });
+    newSocket.onConnectError((error) {
+      debugPrint('Socket connection error: $error');
     });
 
-    socket?.onDisconnect((_) {
-      debugPrint('❌ সকেট সার্ভার থেকে বিচ্ছিন্ন হয়েছে!');
-    });
+    _attachGameListeners(
+      newSocket,
+      userId: userId,
+      onRoomUpdated: onRoomUpdated,
+      onTurnUpdate: onTurnUpdate,
+      onPlayerMoved: onPlayerMoved,
+      onGameStatus: onGameStatus,
+      onDiceRolled: onDiceRolled,
+    );
+    newSocket.connect();
+  }
 
-    // সার্ভার থেকে আসা ইভেন্ট লিসেনার সমূহ
-    socket?.on('roomUpdated', (data) {
-      String roomCode = data['roomCode'] ?? '';
-      List<String> players = List<String>.from(data['players'] ?? []);
+  void _removeGameListeners(socket_io.Socket target) {
+    for (final event in [
+      'roomUpdated',
+      'turnUpdate',
+      'playerMoved',
+      'gameStatus',
+      'diceRolled',
+    ]) {
+      target.off(event);
+    }
+  }
+
+  void _attachGameListeners(
+    socket_io.Socket target, {
+    required String userId,
+    required Function(String, List<String>) onRoomUpdated,
+    required Function(bool, String) onTurnUpdate,
+    required Function(String, int, int, int) onPlayerMoved,
+    required Function(String) onGameStatus,
+    required Function(String, int) onDiceRolled,
+  }) {
+    target.on('roomUpdated', (data) {
+      if (data is! Map) return;
+      final roomCode = data['roomCode']?.toString() ?? '';
+      final players = List<String>.from(data['players'] ?? const []);
       onRoomUpdated(roomCode, players);
     });
-
-    socket?.on('turnUpdate', (data) {
-      String activePlayer = data['activePlayer'] ?? '';
-      bool isMyTurn = activePlayer == userId;
-      onTurnUpdate(isMyTurn, activePlayer);
+    target.on('turnUpdate', (data) {
+      if (data is! Map) return;
+      final activePlayer = data['activePlayer']?.toString() ?? '';
+      onTurnUpdate(activePlayer == userId, activePlayer);
     });
-
-    socket?.on('playerMoved', (data) {
-      onPlayerMoved(data['color'] ?? '', data['gutiIndex'] ?? 0,
-          data['newPosition'] ?? 0, data['diceValue'] ?? 1);
+    target.on('playerMoved', (data) {
+      if (data is! Map) return;
+      onPlayerMoved(
+        data['color']?.toString() ?? '',
+        (data['gutiIndex'] as num?)?.toInt() ?? 0,
+        (data['newPosition'] as num?)?.toInt() ?? 0,
+        (data['diceValue'] as num?)?.toInt() ?? 1,
+      );
     });
-
-    socket?.on('gameStatus', (data) {
-      onGameStatus(data['message'] ?? '');
+    target.on('gameStatus', (data) {
+      if (data is Map) onGameStatus(data['message']?.toString() ?? '');
     });
-
-    socket?.on('diceRolled', (data) {
-      onDiceRolled(data['playerId'] ?? '', data['diceValue'] ?? 1);
+    target.on('diceRolled', (data) {
+      if (data is! Map) return;
+      onDiceRolled(
+        data['playerId']?.toString() ?? '',
+        (data['diceValue'] as num?)?.toInt() ?? 1,
+      );
     });
   }
 
-  // রুম তৈরি করার মেথড
+  void _emitWhenConnected(String event, Map<String, dynamic> data) {
+    final current = socket;
+    if (current?.connected == true) {
+      current!.emit(event, data);
+    } else {
+      _pendingEvents.add(MapEntry(event, data));
+      if (current == null && !_isConnecting) {
+        debugPrint('Socket is not initialized; event queued: $event');
+      }
+    }
+  }
+
+  void _flushPendingEvents() {
+    final current = socket;
+    if (current?.connected != true) return;
+    while (_pendingEvents.isNotEmpty) {
+      final event = _pendingEvents.removeAt(0);
+      current!.emit(event.key, event.value);
+    }
+  }
+
   void createRoom(String userId, int totalPlayers) {
-    if (socket != null && socket!.connected) {
-      socket?.emit('createRoom', {
-        'userId': userId,
-        'totalPlayers': totalPlayers,
-      });
-    } else {
-      debugPrint('Error: সকেট কানেক্টেড নেই!');
-    }
+    _emitWhenConnected('createRoom', {
+      'userId': userId,
+      'totalPlayers': totalPlayers,
+    });
   }
 
-  // রুমে জয়েন করার মেথড
   void joinRoom(String userId, String roomCode) {
-    if (socket != null && socket!.connected) {
-      socket?.emit('joinRoom', {
-        'userId': userId,
-        'roomCode': roomCode,
-      });
-    } else {
-      debugPrint('Error: সকেট কানেক্টেড নেই!');
-    }
+    _emitWhenConnected('joinRoom', {
+      'userId': userId,
+      'roomCode': roomCode,
+    });
   }
 
-  // ডাইস রোল পাঠানোর মেথড
-  void sendDiceRoll(int diceValue) {
-    if (socket != null && socket!.connected) {
-      socket?.emit('rollDice', {'diceValue': diceValue});
-    }
+  void sendDiceRoll(String roomCode) {
+    _emitWhenConnected('rollDice', {'roomCode': roomCode});
   }
 
-  // ঘুঁটি চালার মেথড
-  void sendMove(String color, int gutiIndex, int nextPos, int diceValue) {
-    if (socket != null && socket!.connected) {
-      socket?.emit('moveGuti', {
-        'color': color,
-        'gutiIndex': gutiIndex,
-        'nextPosition': nextPos,
-        'diceValue': diceValue,
-      });
-    }
+  void sendMove(
+    String roomCode,
+    String color,
+    int gutiIndex,
+    int nextPos,
+    int diceValue,
+  ) {
+    _emitWhenConnected('moveGuti', {
+      'roomCode': roomCode,
+      'color': color,
+      'gutiIndex': gutiIndex,
+      'nextPosition': nextPos,
+      'diceValue': diceValue,
+    });
   }
 
   void disconnect() {
+    _pendingEvents.clear();
     socket?.disconnect();
+    socket?.dispose();
+    socket = null;
+    _isConnecting = false;
   }
 }
