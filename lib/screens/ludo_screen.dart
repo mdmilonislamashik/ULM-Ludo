@@ -283,8 +283,6 @@ class _LudoScreenState extends State<LudoScreen> {
                       : "হাইলাইট করা ঘুঁটি বেছে নিন।")
                   : "এই দানে কোনো ঘুঁটি চালানো যাবে না।";
             });
-            final hasMove = List.generate(4, (i) => i)
-                .any((i) => _isGutiMovable(myColor, i, diceValue));
             // The authoritative server automatically skips turns with no legal moves.
           }
         });
