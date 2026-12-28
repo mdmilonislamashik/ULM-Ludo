@@ -17,6 +17,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int _selectedPlayers = 2;
   bool _playWithComputer = true;
+  bool _playWithComputer = true;
   int _selectedBots = 1;
   bool _isConnecting = false;
   bool _hasNavigated = false;
@@ -239,6 +240,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 14),
                     Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: const Color(0xFF202247), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF6658A5))),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        const Text('আপনি কার সঙ্গে খেলবেন?', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 12),
+                        Row(children: [
+                          Expanded(child: _ModeChoice(icon: Icons.smart_toy_rounded, label: 'কম্পিউটার / AI', selected: _playWithComputer, onTap: () => setState(() => _playWithComputer = true))),
+                          const SizedBox(width: 10),
+                          Expanded(child: _ModeChoice(icon: Icons.people_alt_rounded, label: 'মানুষ / অনলাইন', selected: !_playWithComputer, onTap: () => setState(() => _playWithComputer = false))),
+                        ]),
+                        const SizedBox(height: 8),
+                        Text(_playWithComputer ? 'AI প্রতিপক্ষের সঙ্গে অফলাইনে খেলুন।' : 'বন্ধু বা অন্য অনলাইন খেলোয়াড়ের সঙ্গে খেলুন।', style: const TextStyle(color: Color(0xFFB8B7D5), fontSize: 12)),
+                      ]),
+                    ),
+                    const SizedBox(height: 16),
+                    if (_playWithComputer) Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: const Color(0xFF202247),
@@ -285,6 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
+                    if (!_playWithComputer) ...[
                     if (!_playWithComputer) ...[
                     const SizedBox(height: 22),
                     const Row(children: [
@@ -463,4 +481,32 @@ class _ModeChoice extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ModeChoice extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _ModeChoice({required this.icon, required this.label, required this.selected, required this.onTap});
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(14),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+      decoration: BoxDecoration(
+        color: selected ? const Color(0xFF7959E8) : const Color(0xFF191B3A),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: selected ? const Color(0xFFD2C5FF) : const Color(0xFF45466D)),
+      ),
+      child: Column(children: [
+        Icon(icon, color: Colors.white, size: 24),
+        const SizedBox(height: 6),
+        Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+        if (selected) const Icon(Icons.check_circle, color: Color(0xFFFFD77A), size: 15),
+      ]),
+    ),
+  );
 }
