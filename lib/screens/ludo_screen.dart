@@ -51,6 +51,7 @@ class _LudoScreenState extends State<LudoScreen> {
   Timer? _aiTimer;
   int _currentTurnIndex = 0;
   bool _gameFinished = false;
+  bool _isSubmittingMove = false;
 
   @override
   void initState() {
@@ -198,6 +199,35 @@ class _LudoScreenState extends State<LudoScreen> {
     _socketService.connectToServer(
       userId: widget.userId,
       onRoomUpdated: (roomCode, players, totalPlayers) {},
+      onStateSnapshot: (snapshot) {
+        if (!mounted) return;
+        final rawPositions = snapshot['positions'];
+        if (rawPositions is! Map) return;
+        final rawPlayers = snapshot['players'];
+        final players = rawPlayers is List
+            ? rawPlayers.whereType<Map>().toList()
+            : <Map>[];
+        final activePlayer = snapshot['activePlayer']?.toString() ?? '';
+        final turnIndex = players.indexWhere((player) => player['id']?.toString() == activePlayer);
+        final pendingDice = snapshot['pendingDice'];
+        setState(() {
+          for (final color in colorsList) {
+            final values = rawPositions[color];
+            if (values is List && values.length == 4) {
+              _gutiPositions[color] = values.map((value) => (value as num).toInt()).toList();
+            }
+          }
+          if (turnIndex >= 0) _currentTurnIndex = turnIndex;
+          _isMyTurn = activePlayer == widget.userId;
+          _hasRolledDice = pendingDice != null && _isMyTurn;
+          if (pendingDice is num) _diceValue = pendingDice.toInt();
+          _gameFinished = snapshot['status'] == 'finished';
+          _isSubmittingMove = false;
+          if (_gameFinished) {
+            _statusMessage = '🏆 ${snapshot['winner'] ?? 'খেলোয়াড়'} গেম জিতেছেন!';
+          }
+        });
+      },
       onTurnUpdate: (isMyTurn, activePlayer) {
         _diceTimer?.cancel();
         _diceTimer = null;
@@ -218,7 +248,6 @@ class _LudoScreenState extends State<LudoScreen> {
         _animateDice(diceValue, () {
           setState(() {
             _gutiPositions[color]![gutiIndex] = newPosition;
-            _checkGutiCut(color, newPosition); // ঘুঁটি কাটার চেক (Kill Logic)
           });
         });
       },
@@ -233,6 +262,7 @@ class _LudoScreenState extends State<LudoScreen> {
         if (!mounted) return;
         setState(() {
           _isRolling = false;
+          _isSubmittingMove = false;
           _statusMessage = status;
         });
       },
@@ -253,11 +283,7 @@ class _LudoScreenState extends State<LudoScreen> {
                       : "হাইলাইট করা ঘুঁটি বেছে নিন।")
                   : "এই দানে কোনো ঘুঁটি চালানো যাবে না।";
             });
-            final hasMove = List.generate(4, (i) => i)
-                .any((i) => _isGutiMovable(myColor, i, diceValue));
-            if (!hasMove) {
-              _socketService.skipTurn(widget.roomCode);
-            }
+            // The authoritative server automatically skips turns with no legal moves.
           }
         });
       },
@@ -357,7 +383,7 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   void _onGutiTap(String color, int gutiIndex) {
-    if (!_isMyTurn || !_hasRolledDice || color != myColor) return;
+    if (!_isMyTurn || !_hasRolledDice || _isSubmittingMove || color != myColor) return;
     if (!_isGutiMovable(color, gutiIndex, _diceValue)) return;
 
     if (widget.isComputerMode) {
@@ -366,6 +392,7 @@ class _LudoScreenState extends State<LudoScreen> {
     }
     int currentPos = _gutiPositions[color]![gutiIndex];
     int nextPos = currentPos == 0 ? 1 : currentPos + _diceValue;
+    setState(() => _isSubmittingMove = true);
     _socketService.sendMove(widget.roomCode, myColor, gutiIndex, nextPos, _diceValue);
   }
 

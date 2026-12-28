@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/socket_service.dart';
 import 'ludo_screen.dart';
+import 'feature_pages_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -101,6 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       },
       onDiceRolled: (_, __) {},
+      onStateSnapshot: (_) {},
     );
 
     if (create) {
@@ -229,6 +231,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 7),
                     const Text('নাম লিখে নতুন রুম তৈরি করুন অথবা কোড দিয়ে যোগ দিন।',
                       style: TextStyle(color: Color(0xFFA9AAC8), fontSize: 12)),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const FeatureRoadmapScreen()),
+                      ),
+                      icon: const Icon(Icons.dashboard_customize_rounded),
+                      label: const Text('সব গেম ফিচার ও আলাদা পেজ দেখুন'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFD7D0FF),
+                        side: const BorderSide(color: Color(0xFF8171CC)),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                      ),
+                    ),
                     const SizedBox(height: 18),
                     TextField(
                       controller: _usernameController,
