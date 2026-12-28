@@ -13,7 +13,7 @@ class SocketService {
 
   void connectToServer({
     required String userId,
-    required Function(String, List<String>) onRoomUpdated,
+    required Function(String, List<String>, int) onRoomUpdated,
     required Function(bool, String) onTurnUpdate,
     required Function(String, int, int, int) onPlayerMoved,
     required Function(String) onGameStatus,
@@ -89,7 +89,7 @@ class SocketService {
   void _attachGameListeners(
     socket_io.Socket target, {
     required String userId,
-    required Function(String, List<String>) onRoomUpdated,
+    required Function(String, List<String>, int) onRoomUpdated,
     required Function(bool, String) onTurnUpdate,
     required Function(String, int, int, int) onPlayerMoved,
     required Function(String) onGameStatus,
@@ -99,7 +99,7 @@ class SocketService {
       if (data is! Map) return;
       final roomCode = data['roomCode']?.toString() ?? '';
       final players = List<String>.from(data['players'] ?? const []);
-      onRoomUpdated(roomCode, players);
+      onRoomUpdated(roomCode, players, (data['totalPlayers'] as num?)?.toInt() ?? players.length);
     });
     target.on('turnUpdate', (data) {
       if (data is! Map) return;
