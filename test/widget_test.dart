@@ -10,6 +10,8 @@ void main() {
     expect(find.text('কম্পিউটারের সঙ্গে খেলুন'), findsNWidgets(2));
     expect(find.text('আপনার নাম'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('মানুষ / অনলাইন'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('মানুষ / অনলাইন'));
     await tester.pumpAndSettle();
 
