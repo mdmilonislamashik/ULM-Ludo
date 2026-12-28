@@ -198,6 +198,34 @@ class _LudoScreenState extends State<LudoScreen> {
     _socketService.connectToServer(
       userId: widget.userId,
       onRoomUpdated: (roomCode, players, totalPlayers) {},
+      onStateSnapshot: (snapshot) {
+        if (!mounted) return;
+        final rawPositions = snapshot['positions'];
+        if (rawPositions is! Map) return;
+        final rawPlayers = snapshot['players'];
+        final players = rawPlayers is List
+            ? rawPlayers.whereType<Map>().toList()
+            : <Map>[];
+        final activePlayer = snapshot['activePlayer']?.toString() ?? '';
+        final turnIndex = players.indexWhere((player) => player['id']?.toString() == activePlayer);
+        final pendingDice = snapshot['pendingDice'];
+        setState(() {
+          for (final color in colorsList) {
+            final values = rawPositions[color];
+            if (values is List && values.length == 4) {
+              _gutiPositions[color] = values.map((value) => (value as num).toInt()).toList();
+            }
+          }
+          if (turnIndex >= 0) _currentTurnIndex = turnIndex;
+          _isMyTurn = activePlayer == widget.userId;
+          _hasRolledDice = pendingDice != null && _isMyTurn;
+          if (pendingDice is num) _diceValue = pendingDice.toInt();
+          _gameFinished = snapshot['status'] == 'finished';
+          if (_gameFinished) {
+            _statusMessage = '🏆 ${snapshot['winner'] ?? 'খেলোয়াড়'} গেম জিতেছেন!';
+          }
+        });
+      },
       onTurnUpdate: (isMyTurn, activePlayer) {
         _diceTimer?.cancel();
         _diceTimer = null;
@@ -218,7 +246,6 @@ class _LudoScreenState extends State<LudoScreen> {
         _animateDice(diceValue, () {
           setState(() {
             _gutiPositions[color]![gutiIndex] = newPosition;
-            _checkGutiCut(color, newPosition); // ঘুঁটি কাটার চেক (Kill Logic)
           });
         });
       },
