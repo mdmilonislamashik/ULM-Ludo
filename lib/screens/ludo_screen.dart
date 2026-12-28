@@ -43,6 +43,7 @@ class _LudoScreenState extends State<LudoScreen> {
   bool _isRolling = false;
   bool _hasRolledDice = false;
   String _statusMessage = "গেম শুরু হয়েছে!";
+  Timer? _diceTimer;
 
   @override
   void initState() {
@@ -129,13 +130,21 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   void _animateDice(int finalValue, VoidCallback onComplete) {
+    _diceTimer?.cancel();
+    if (!mounted) return;
     setState(() => _isRolling = true);
-    int counter = 0;
-    Timer.periodic(const Duration(milliseconds: 100), (timer) {
+    var counter = 0;
+    _diceTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
       setState(() => _diceValue = Random().nextInt(6) + 1);
       counter++;
       if (counter >= 8) {
         timer.cancel();
+        _diceTimer = null;
+        if (!mounted) return;
         setState(() {
           _diceValue = finalValue;
           _isRolling = false;
@@ -170,6 +179,7 @@ class _LudoScreenState extends State<LudoScreen> {
 
   @override
   void dispose() {
+    _diceTimer?.cancel();
     _socketService.disconnect();
     super.dispose();
   }
