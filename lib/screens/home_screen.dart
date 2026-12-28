@@ -46,7 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     _socketService.connectToServer(
       userId: username,
-      onRoomUpdated: (code, players) {
+      onRoomUpdated: (code, players, totalPlayers) {
         if (!mounted || _hasNavigated || code.isEmpty) return;
         // A room update is broadcast to every member. Only navigate once.
         _hasNavigated = true;
@@ -56,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
             builder: (_) => LudoScreen(
               userId: username,
               roomCode: code,
-              totalPlayers: create ? _selectedPlayers : players.length,
+              totalPlayers: totalPlayers,
               allPlayers: players,
             ),
           ),
