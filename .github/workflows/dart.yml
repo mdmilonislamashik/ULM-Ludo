@@ -2,7 +2,7 @@ name: Flutter CI
 
 on:
   push:
-    branches: ["main", "premium-ludo-improvements"]
+    branches: ["main", "premium-ludo-improvements", "feature/separate-feature-pages"]
   pull_request:
     branches: ["main"]
 
