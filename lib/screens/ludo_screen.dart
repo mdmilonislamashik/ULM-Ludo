@@ -84,12 +84,26 @@ class _LudoScreenState extends State<LudoScreen> {
         setState(() => _statusMessage = status);
       },
       onDiceRolled: (playerId, diceValue) {
-        if (playerId != widget.userId) {
-          _animateDice(diceValue, () {
-            // এভাবে লিখে ফাইলটি সেভ (Ctrl + S) করুন:
-            debugPrint("অপোনেন্ট $playerId ডাইস রোল কমপ্লিট করেছে: $diceValue");
-          });
-        }
+        _animateDice(diceValue, () {
+          if (!mounted) return;
+          if (playerId == widget.userId) {
+            setState(() {
+              _hasRolledDice = true;
+              final hasMove = List.generate(4, (i) => i)
+                  .any((i) => _isGutiMovable(myColor, i, diceValue));
+              _statusMessage = hasMove
+                  ? (diceValue == 6
+                      ? "ছক্কা! একটি ঘুঁটি বেছে নিন। ✨"
+                      : "হাইলাইট করা ঘুঁটি বেছে নিন।")
+                  : "এই দানে কোনো ঘুঁটি চালানো যাবে না।";
+            });
+            final hasMove = List.generate(4, (i) => i)
+                .any((i) => _isGutiMovable(myColor, i, diceValue));
+            if (!hasMove) {
+              _socketService.skipTurn(widget.roomCode);
+            }
+          }
+        });
       },
     );
   }
@@ -133,30 +147,8 @@ class _LudoScreenState extends State<LudoScreen> {
 
   void _handleDiceRoll() {
     if (_isRolling || _hasRolledDice) return;
-    int rolledValue = Random().nextInt(6) + 1;
-
-    // লাইভ সার্ভারে আপনার ডাইস রোলের ডেটা পাঠানো
-    _socketService.sendDiceRoll(rolledValue);
-
-    _animateDice(rolledValue, () {
-      setState(() {
-        _hasRolledDice = true;
-        bool hasMove = false;
-        for (int i = 0; i < 4; i++) {
-          if (_isGutiMovable(myColor, i, rolledValue)) hasMove = true;
-        }
-
-        if (!hasMove) {
-          _statusMessage = "চালার মতো কোনো ঘুঁটি নেই!";
-          _socketService.sendMove(
-              myColor, 0, _gutiPositions[myColor]![0], rolledValue);
-        } else {
-          _statusMessage = rolledValue == 6
-              ? "ছক্কা পড়েছে! গ্লোয়িং ঘুঁটি টাচ করে মুভ করুন। ✨"
-              : "হাইলাইটেড ঘুঁটি টাচ করে $rolledValue ঘর এগিয়ে যান।";
-        }
-      });
-    });
+    _socketService.sendDiceRoll(widget.roomCode);
+    setState(() => _statusMessage = 'সার্ভার থেকে দান আসছে…');
   }
 
   bool _isGutiMovable(String color, int index, int diceVal) {
@@ -173,7 +165,13 @@ class _LudoScreenState extends State<LudoScreen> {
     int currentPos = _gutiPositions[color]![gutiIndex];
     int nextPos = currentPos == 0 ? 1 : currentPos + _diceValue;
     // সার্ভারে মুভমেন্ট পাঠানো
-    _socketService.sendMove(myColor, gutiIndex, nextPos, _diceValue);
+    _socketService.sendMove(widget.roomCode, myColor, gutiIndex, nextPos, _diceValue);
+  }
+
+  @override
+  void dispose() {
+    _socketService.disconnect();
+    super.dispose();
   }
 
   @override
