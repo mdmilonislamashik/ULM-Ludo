@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/socket_service.dart';
 import 'ludo_screen.dart';
@@ -18,6 +19,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedBots = 1;
   bool _isConnecting = false;
   bool _hasNavigated = false;
+  Timer? _connectionTimeout;
 
   void _showMessage(String message) {
     if (!mounted) return;
@@ -74,6 +76,8 @@ class _HomeScreenState extends State<HomeScreen> {
       userId: username,
       onRoomUpdated: (code, players, totalPlayers) {
         if (!mounted || _hasNavigated || code.isEmpty) return;
+        _connectionTimeout?.cancel();
+        _connectionTimeout = null;
         _hasNavigated = true;
         setState(() => _isConnecting = false);
         Navigator.of(context).push(MaterialPageRoute(
@@ -89,6 +93,8 @@ class _HomeScreenState extends State<HomeScreen> {
       onPlayerMoved: (_, __, ___, ____) {},
       onGameStatus: (message) {
         if (message.isNotEmpty) {
+          _connectionTimeout?.cancel();
+          _connectionTimeout = null;
           if (mounted) setState(() => _isConnecting = false);
           _showMessage(message);
         }
@@ -101,6 +107,14 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       _socketService.joinRoom(username, roomCode);
     }
+
+    _connectionTimeout?.cancel();
+    _connectionTimeout = Timer(const Duration(seconds: 18), () {
+      if (!mounted || !_isConnecting || _hasNavigated) return;
+      _socketService.disconnect();
+      setState(() => _isConnecting = false);
+      _showMessage('সার্ভারের সঙ্গে সংযোগ করা যায়নি। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।');
+    });
   }
 
   InputDecoration _fieldDecoration(String label, IconData icon) {
@@ -371,6 +385,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _connectionTimeout?.cancel();
     _usernameController.dispose();
     _roomCodeController.dispose();
     super.dispose();
