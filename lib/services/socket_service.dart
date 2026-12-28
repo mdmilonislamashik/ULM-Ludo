@@ -18,6 +18,7 @@ class SocketService {
     required Function(String, int, int, int) onPlayerMoved,
     required Function(String) onGameStatus,
     required Function(String, int) onDiceRolled,
+    required Function(Map<String, dynamic>) onStateSnapshot,
   }) {
     final existing = socket;
     if (existing != null) {
@@ -30,6 +31,7 @@ class SocketService {
         onPlayerMoved: onPlayerMoved,
         onGameStatus: onGameStatus,
         onDiceRolled: onDiceRolled,
+        onStateSnapshot: onStateSnapshot,
       );
       if (existing.connected) {
         _isConnecting = false;
@@ -70,6 +72,7 @@ class SocketService {
       onPlayerMoved: onPlayerMoved,
       onGameStatus: onGameStatus,
       onDiceRolled: onDiceRolled,
+      onStateSnapshot: onStateSnapshot,
     );
     newSocket.connect();
   }
@@ -81,6 +84,7 @@ class SocketService {
       'playerMoved',
       'gameStatus',
       'diceRolled',
+      'stateSnapshot',
     ]) {
       target.off(event);
     }
@@ -94,7 +98,11 @@ class SocketService {
     required Function(String, int, int, int) onPlayerMoved,
     required Function(String) onGameStatus,
     required Function(String, int) onDiceRolled,
+    required Function(Map<String, dynamic>) onStateSnapshot,
   }) {
+    target.on('stateSnapshot', (data) {
+      if (data is Map) onStateSnapshot(Map<String, dynamic>.from(data));
+    });
     target.on('roomUpdated', (data) {
       if (data is! Map) return;
       final roomCode = data['roomCode']?.toString() ?? '';
