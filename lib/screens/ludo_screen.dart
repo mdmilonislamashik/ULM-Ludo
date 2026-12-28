@@ -62,7 +62,7 @@ class _LudoScreenState extends State<LudoScreen> {
   void _listenGameEvents() {
     _socketService.connectToServer(
       userId: widget.userId,
-      onRoomUpdated: (roomCode, players) {},
+      onRoomUpdated: (roomCode, players, totalPlayers) {},
       onTurnUpdate: (isMyTurn, activePlayer) {
         setState(() {
           _isMyTurn = isMyTurn;
