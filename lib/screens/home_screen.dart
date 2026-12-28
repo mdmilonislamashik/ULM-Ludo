@@ -16,6 +16,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _roomCodeController = TextEditingController();
 
   int _selectedPlayers = 2;
+  bool _playWithComputer = true;
   int _selectedBots = 1;
   bool _isConnecting = false;
   bool _hasNavigated = false;
@@ -284,6 +285,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
+                    if (!_playWithComputer) ...[
                     const SizedBox(height: 22),
                     const Row(children: [
                       Expanded(child: Divider(color: Color(0xFF3A3B60))),
@@ -369,6 +371,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: TextStyle(color: Color(0xFFC9C4E8)))),
                     ],
                     const SizedBox(height: 25),
+                    ],
                     const Text('ULM LUDO  •  ONLINE MULTIPLAYER',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Color(0xFF77799D), fontSize: 10,
@@ -411,6 +414,53 @@ class _FeaturePill extends StatelessWidget {
         const SizedBox(width: 6),
         Text(label, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
       ]),
+    );
+  }
+}
+
+class _ModeChoice extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ModeChoice({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF7959E8) : const Color(0xFF191B3A),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? const Color(0xFFD2C5FF) : const Color(0xFF45466D),
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: selected ? Colors.white : const Color(0xFFB8B7D5), size: 25),
+            const SizedBox(height: 7),
+            Text(label, textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white, fontSize: 12,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600)),
+            if (selected) ...[
+              const SizedBox(height: 5),
+              const Icon(Icons.check_circle, color: Color(0xFFFFD77A), size: 15),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
