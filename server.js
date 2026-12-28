@@ -137,14 +137,17 @@ io.on('connection', (socket) => {
     const diceValue = Number(data.diceValue);
     const color = COLORS[room.currentTurn];
 
+    if (data.color !== color || !Number.isInteger(gutiIndex) ||
+        gutiIndex < 0 || gutiIndex > 3) {
+      return sendStatus(socket, 'ঘুঁটির চালটি গ্রহণ করা যায়নি। আবার চেষ্টা করুন।');
+    }
+
     const currentPosition = room.positions[color][gutiIndex];
     const expectedPosition = currentPosition === 0
       ? (diceValue === 6 ? 1 : -1)
       : currentPosition + diceValue;
 
-    if (data.color !== color || !Number.isInteger(gutiIndex) ||
-        gutiIndex < 0 || gutiIndex > 3 ||
-        diceValue !== room.pendingDice.diceValue ||
+    if (diceValue !== room.pendingDice.diceValue ||
         !Number.isInteger(nextPosition) || nextPosition !== expectedPosition ||
         nextPosition < 1 || nextPosition > 57) {
       return sendStatus(socket, 'ঘুঁটির চালটি গ্রহণ করা যায়নি। আবার চেষ্টা করুন।');
