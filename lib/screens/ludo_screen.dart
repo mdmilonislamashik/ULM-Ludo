@@ -137,11 +137,21 @@ class _LudoScreenState extends State<LudoScreen> {
         final nextPos = oldPos == 0 ? 1 : oldPos + value;
         var score = nextPos * 2;
         if (oldPos == 0 && value == 6) score += 35;
-        if (![1, 9, 14, 22, 27, 35, 40, 48].contains(nextPos)) {
-          for (final entry in _gutiPositions.entries) {
-            if (entry.key != color && entry.value.contains(nextPos)) score += 45;
+        if (nextPos >= 1 && nextPos <= 51) {
+          final targetTrack = (_startOffsets[color]! + nextPos - 1) % 52;
+          const safeZones = [0, 8, 13, 21, 26, 34, 39, 47];
+          if (!safeZones.contains(targetTrack)) {
+            for (final entry in _gutiPositions.entries) {
+              if (entry.key == color) continue;
+              for (final enemyProgress in entry.value) {
+                if (enemyProgress < 1 || enemyProgress > 51) continue;
+                final enemyTrack = (_startOffsets[entry.key]! + enemyProgress - 1) % 52;
+                if (enemyTrack == targetTrack) score += 60;
+              }
+            }
           }
         }
+        if (nextPos >= 52) score += 12;
         if (nextPos == maxPosition) score += 100;
         return score;
       }
@@ -679,14 +689,69 @@ class _LudoScreenState extends State<LudoScreen> {
 
   Widget _build3DGuti(Color color, {double size = 24, bool enableGlow = false}) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
       width: size,
       height: size,
+      margin: const EdgeInsets.all(1),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: RadialGradient(colors: [Colors.white.withValues(alpha: .95), color, color.withValues(alpha: .8)], center: const Alignment(-.3, -.3)),
-        border: Border.all(color: Colors.white.withValues(alpha: .8), width: 1),
-        boxShadow: [BoxShadow(color: enableGlow ? Colors.greenAccent : Colors.black38, blurRadius: enableGlow ? 9 : 3, spreadRadius: enableGlow ? 2 : 0, offset: const Offset(1,2))],
+        gradient: RadialGradient(
+          center: const Alignment(-.34, -.42),
+          radius: .9,
+          colors: [
+            Color.lerp(Colors.white, color, .18)!,
+            Color.lerp(Colors.white, color, .42)!,
+            color,
+            Color.lerp(color, Colors.black, .28)!,
+          ],
+          stops: const [0, .22, .68, 1],
+        ),
+        border: Border.all(color: Colors.white.withValues(alpha: .92), width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: .42),
+            blurRadius: 3,
+            offset: const Offset(1.5, 2.5),
+          ),
+          if (enableGlow)
+            BoxShadow(
+              color: const Color(0xFF6CFFD0).withValues(alpha: .9),
+              blurRadius: 11,
+              spreadRadius: 2,
+            ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Align(
+            alignment: const Alignment(-.38, -.48),
+            child: Container(
+              width: size * .27,
+              height: size * .17,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(size),
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.white.withValues(alpha: .95),
+                    Colors.white.withValues(alpha: .08),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Align(
+            alignment: const Alignment(.32, .38),
+            child: Container(
+              width: size * .2,
+              height: size * .2,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.black.withValues(alpha: .09),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
