@@ -482,31 +482,3 @@ class _ModeChoice extends StatelessWidget {
     );
   }
 }
-
-class _ModeChoice extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  const _ModeChoice({required this.icon, required this.label, required this.selected, required this.onTap});
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(14),
-    child: AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
-      decoration: BoxDecoration(
-        color: selected ? const Color(0xFF7959E8) : const Color(0xFF191B3A),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: selected ? const Color(0xFFD2C5FF) : const Color(0xFF45466D)),
-      ),
-      child: Column(children: [
-        Icon(icon, color: Colors.white, size: 24),
-        const SizedBox(height: 6),
-        Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-        if (selected) const Icon(Icons.check_circle, color: Color(0xFFFFD77A), size: 15),
-      ]),
-    ),
-  );
-}
