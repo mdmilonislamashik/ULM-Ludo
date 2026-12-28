@@ -83,7 +83,9 @@ io.on('connection', (socket) => {
 
     if (room.players.length === room.maxPlayers) {
       io.to(roomCode).emit('gameStatus', { message: 'সব খেলোয়াড় যোগ দিয়েছেন। খেলা শুরু!' });
-      emitTurn(room);
+      setTimeout(() => {
+        if (rooms.get(roomCode) === room && room.players.length === room.maxPlayers) emitTurn(room);
+      }, 300);
     }
   });
 
@@ -104,6 +106,19 @@ io.on('connection', (socket) => {
       playerId: active.userId,
       diceValue,
     });
+  });
+
+  socket.on('skipTurn', (data = {}) => {
+    const room = rooms.get(String(data.roomCode || socket.data.roomCode || ''));
+    if (!room || room.pendingDice === null) return sendStatus(socket, 'আগে দান চালুন।');
+    const active = room.players[room.currentTurn];
+    if (!active || active.socketId !== socket.id || room.pendingDice.playerId !== active.userId) {
+      return sendStatus(socket, 'এখন আপনার চাল নয়।');
+    }
+    const diceValue = room.pendingDice.diceValue;
+    room.pendingDice = null;
+    if (diceValue !== 6) room.currentTurn = (room.currentTurn + 1) % room.players.length;
+    emitTurn(room);
   });
 
   socket.on('moveGuti', (data = {}) => {
