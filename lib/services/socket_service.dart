@@ -145,11 +145,14 @@ class SocketService {
     final current = socket;
     if (current?.connected == true) {
       current!.emit(event, data);
-    } else {
+    } else if (event == 'createRoom' || event == 'joinRoom') {
       _pendingEvents.add(MapEntry(event, data));
       if (current == null && !_isConnecting) {
-        debugPrint('Socket is not initialized; event queued: $event');
+        debugPrint('Socket is not initialized; room request queued: $event');
       }
+    } else {
+      // Never replay a stale dice roll or token move after reconnect.
+      debugPrint('Dropped $event because the socket is disconnected; wait for room resync.');
     }
   }
 
