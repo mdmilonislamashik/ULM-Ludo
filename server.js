@@ -20,6 +20,7 @@ function emitRoomStatus(room) {
   io.to(room.roomCode).emit('roomUpdated', {
     roomCode: room.roomCode,
     players: room.players.map((player) => player.userId),
+    totalPlayers: room.maxPlayers,
   });
 }
 
