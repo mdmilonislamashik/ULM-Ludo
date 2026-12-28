@@ -42,6 +42,8 @@ class _LudoScreenState extends State<LudoScreen> {
   bool _isMyTurn = false;
   bool _isRolling = false;
   bool _hasRolledDice = false;
+  bool _isAwaitingDiceResult = false;
+  Timer? _diceResponseTimer;
   String _statusMessage = "গেম শুরু হয়েছে!";
   Timer? _diceTimer;
 
@@ -64,7 +66,13 @@ class _LudoScreenState extends State<LudoScreen> {
       userId: widget.userId,
       onRoomUpdated: (roomCode, players, totalPlayers) {},
       onTurnUpdate: (isMyTurn, activePlayer) {
+        _diceTimer?.cancel();
+        _diceTimer = null;
+        _diceResponseTimer?.cancel();
+        _diceResponseTimer = null;
+        _isAwaitingDiceResult = false;
         setState(() {
+          _isRolling = false;
           _isMyTurn = isMyTurn;
           _hasRolledDice = false;
           _statusMessage = isMyTurn
@@ -82,9 +90,23 @@ class _LudoScreenState extends State<LudoScreen> {
         });
       },
       onGameStatus: (status) {
-        setState(() => _statusMessage = status);
+        if (_isAwaitingDiceResult) {
+          _diceTimer?.cancel();
+          _diceTimer = null;
+          _diceResponseTimer?.cancel();
+          _diceResponseTimer = null;
+          _isAwaitingDiceResult = false;
+        }
+        if (!mounted) return;
+        setState(() {
+          _isRolling = false;
+          _statusMessage = status;
+        });
       },
       onDiceRolled: (playerId, diceValue) {
+        _diceResponseTimer?.cancel();
+        _diceResponseTimer = null;
+        _isAwaitingDiceResult = false;
         _animateDice(diceValue, () {
           if (!mounted) return;
           if (playerId == widget.userId) {
@@ -155,9 +177,38 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   void _handleDiceRoll() {
-    if (_isRolling || _hasRolledDice) return;
+    if (!_isMyTurn || _isRolling || _hasRolledDice || _isAwaitingDiceResult) return;
+
+    setState(() {
+      _isAwaitingDiceResult = true;
+      _isRolling = true;
+      _statusMessage = 'দান ঘুরছে… সার্ভারের ফলাফলের অপেক্ষা করুন।';
+    });
+
+    // Show an immediate rolling animation while the server decides the result.
+    _diceTimer?.cancel();
+    _diceTimer = Timer.periodic(const Duration(milliseconds: 85), (timer) {
+      if (!mounted || !_isAwaitingDiceResult) {
+        timer.cancel();
+        return;
+      }
+      setState(() => _diceValue = Random().nextInt(6) + 1);
+    });
+
+    // Never leave the dice stuck in a loading state if the server does not reply.
+    _diceResponseTimer?.cancel();
+    _diceResponseTimer = Timer(const Duration(seconds: 12), () {
+      if (!mounted || !_isAwaitingDiceResult) return;
+      _diceTimer?.cancel();
+      _diceTimer = null;
+      setState(() {
+        _isAwaitingDiceResult = false;
+        _isRolling = false;
+        _statusMessage = 'সার্ভার থেকে দান পাওয়া যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।';
+      });
+    });
+
     _socketService.sendDiceRoll(widget.roomCode);
-    setState(() => _statusMessage = 'সার্ভার থেকে দান আসছে…');
   }
 
   bool _isGutiMovable(String color, int index, int diceVal) {
@@ -180,6 +231,7 @@ class _LudoScreenState extends State<LudoScreen> {
   @override
   void dispose() {
     _diceTimer?.cancel();
+    _diceResponseTimer?.cancel();
     _socketService.disconnect();
     super.dispose();
   }
@@ -382,7 +434,7 @@ class _LudoScreenState extends State<LudoScreen> {
                               Text(_isRolling ? 'দান ঘুরছে' : 'পয়েন্ট: $_diceValue',
                                 style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
                               const SizedBox(height: 2),
-                              Text(_isMyTurn && !_hasRolledDice ? 'ট্যাপ করে দান চালুন' : 'আপনার চালের অপেক্ষা',
+                              Text(_isAwaitingDiceResult ? 'সার্ভারের ফলাফল আসছে…' : (_isMyTurn && !_hasRolledDice ? 'ট্যাপ করে দান চালুন' : 'আপনার চালের অপেক্ষা'),
                                 style: const TextStyle(color: Color(0xFFD5CCFF), fontSize: 10)),
                             ]),
                           ]),
