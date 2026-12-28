@@ -51,6 +51,7 @@ class _LudoScreenState extends State<LudoScreen> {
   Timer? _aiTimer;
   int _currentTurnIndex = 0;
   bool _gameFinished = false;
+  bool _isSubmittingMove = false;
 
   @override
   void initState() {
@@ -221,6 +222,7 @@ class _LudoScreenState extends State<LudoScreen> {
           _hasRolledDice = pendingDice != null && _isMyTurn;
           if (pendingDice is num) _diceValue = pendingDice.toInt();
           _gameFinished = snapshot['status'] == 'finished';
+          _isSubmittingMove = false;
           if (_gameFinished) {
             _statusMessage = '🏆 ${snapshot['winner'] ?? 'খেলোয়াড়'} গেম জিতেছেন!';
           }
@@ -260,6 +262,7 @@ class _LudoScreenState extends State<LudoScreen> {
         if (!mounted) return;
         setState(() {
           _isRolling = false;
+          _isSubmittingMove = false;
           _statusMessage = status;
         });
       },
@@ -282,9 +285,7 @@ class _LudoScreenState extends State<LudoScreen> {
             });
             final hasMove = List.generate(4, (i) => i)
                 .any((i) => _isGutiMovable(myColor, i, diceValue));
-            if (!hasMove) {
-              _socketService.skipTurn(widget.roomCode);
-            }
+            // The authoritative server automatically skips turns with no legal moves.
           }
         });
       },
@@ -384,7 +385,7 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   void _onGutiTap(String color, int gutiIndex) {
-    if (!_isMyTurn || !_hasRolledDice || color != myColor) return;
+    if (!_isMyTurn || !_hasRolledDice || _isSubmittingMove || color != myColor) return;
     if (!_isGutiMovable(color, gutiIndex, _diceValue)) return;
 
     if (widget.isComputerMode) {
@@ -393,6 +394,7 @@ class _LudoScreenState extends State<LudoScreen> {
     }
     int currentPos = _gutiPositions[color]![gutiIndex];
     int nextPos = currentPos == 0 ? 1 : currentPos + _diceValue;
+    setState(() => _isSubmittingMove = true);
     _socketService.sendMove(widget.roomCode, myColor, gutiIndex, nextPos, _diceValue);
   }
 
