@@ -255,23 +255,24 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   // ⚔️ ঘুঁটি কাটার লজিক (লুডু কিং স্টাইল)
-  void _checkGutiCut(String movingColor, int targetPosition) {
-    // লুডুর সেফ জোন পজিশন বা স্টার ঘরগুলো
-    List<int> safeZones = [1, 9, 14, 22, 27, 35, 40, 48];
-    if (safeZones.contains(targetPosition)) return;
 
-    _gutiPositions.forEach((color, positions) {
-      if (color != movingColor) {
-        for (int i = 0; i < 4; i++) {
-          if (positions[i] == targetPosition && positions[i] > 0) {
-            setState(() {
-              _gutiPositions[color]![i] = 0; // ঘুঁটি কাটা গেল এবং হোমে ফেরত গেল
-              _statusMessage = "💥 ${color.toUpperCase()} এর ঘুঁটি কাটা গেছে!";
-            });
-          }
+  void _checkGutiCut(String movingColor, int targetProgress) {
+    if (targetProgress < 1 || targetProgress > 51) return;
+    final targetTrack = (_startOffsets[movingColor]! + targetProgress - 1) % 52;
+    const safeZones = [0,8,13,21,26,34,39,47];
+    if (safeZones.contains(targetTrack)) return;
+    for (final entry in _gutiPositions.entries) {
+      if (entry.key == movingColor) continue;
+      for (var i = 0; i < 4; i++) {
+        final progress = entry.value[i];
+        if (progress < 1 || progress > 51) continue;
+        final otherTrack = (_startOffsets[entry.key]! + progress - 1) % 52;
+        if (otherTrack == targetTrack) {
+          entry.value[i] = 0;
+          _statusMessage = '💥 ' + entry.key.toUpperCase() + ' এর ঘুঁটি কাটা গেছে!';
         }
       }
-    });
+    }
   }
 
   void _animateDice(int finalValue, VoidCallback onComplete) {
@@ -478,34 +479,7 @@ class _LudoScreenState extends State<LudoScreen> {
                             ],
                           ),
                           clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            children: [
-                              Expanded(
-                                flex: 6,
-                                child: Row(children: [
-                                  _buildHomeCorner(Colors.green, 'green', isVisible: _selectedTotalPlayers >= 3),
-                                  _buildVerticalPath(isTop: true),
-                                  _buildHomeCorner(Colors.yellow, 'yellow', isVisible: _selectedTotalPlayers == 4),
-                                ]),
-                              ),
-                              Expanded(
-                                flex: 3,
-                                child: Row(children: [
-                                  _buildHorizontalPath(isLeft: true),
-                                  _buildCenterHome(),
-                                  _buildHorizontalPath(isLeft: false),
-                                ]),
-                              ),
-                              Expanded(
-                                flex: 6,
-                                child: Row(children: [
-                                  _buildHomeCorner(Colors.blue, 'blue', isVisible: true),
-                                  _buildVerticalPath(isTop: false),
-                                  _buildHomeCorner(Colors.red, 'red', isVisible: true),
-                                ]),
-                              ),
-                            ],
-                          ),
+                          child: _buildLudoGrid(),
                         ),
                       ),
                       const SizedBox(height: 25),
@@ -605,196 +579,116 @@ class _LudoScreenState extends State<LudoScreen> {
     }
   }
 
-  Widget _buildHomeCorner(Color color, String colorKey,
-      {required bool isVisible}) {
-    return Expanded(
-      flex: 6,
-      child: Container(
-        margin: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-            color: isVisible ? color : Colors.grey.shade300,
-            border: Border.all(color: Colors.black, width: 1.5)),
-        child: Center(
-          child: isVisible
-              ? Container(
-                  width: 80,
-                  height: 80,
-                  padding: const EdgeInsets.all(6),
-                  decoration: const BoxDecoration(
-                      color: Colors.white, shape: BoxShape.circle),
-                  child: GridView.builder(
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 6,
-                            mainAxisSpacing: 6),
-                    itemCount: 4,
-                    itemBuilder: (context, index) {
-                      if (_gutiPositions[colorKey]![index] == 0) {
-                        bool triggerGlow = _isMyTurn &&
-                            _hasRolledDice &&
-                            colorKey == myColor &&
-                            _isGutiMovable(colorKey, index, _diceValue);
-                        return GestureDetector(
-                          onTap: () => _onGutiTap(colorKey, index),
-                          child: _build3DGuti(color, enableGlow: triggerGlow),
-                        );
-                      }
-                      return Container();
-                    },
-                  ),
-                )
-              : Text("OFF",
-                  style: TextStyle(
-                      color: Colors.grey.shade600,
-                      fontWeight: FontWeight.bold)),
-        ),
-      ),
-    );
+
+  static const List<List<int>> _trackCells = [
+    [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],
+    [0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],
+    [6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],
+    [8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],
+    [14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],
+    [8,2],[8,1],[8,0],[7,0],[6,0]
+  ];
+  static const Map<String, int> _startOffsets = {'green':0,'yellow':13,'red':26,'blue':39};
+  static const Map<String, List<List<int>>> _homeLanes = {
+    'green':[[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]],
+    'yellow':[[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]],
+    'red':[[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]],
+    'blue':[[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]]
+  };
+  static const Map<String, List<List<int>>> _homeSlots = {
+    'green':[[1,1],[1,4],[4,1],[4,4]],
+    'yellow':[[1,10],[1,13],[4,10],[4,13]],
+    'blue':[[10,1],[10,4],[13,1],[13,4]],
+    'red':[[10,10],[10,13],[13,10],[13,13]]
+  };
+
+  Color _colorFor(String color) {
+    switch (color) {
+      case 'green': return const Color(0xFF16A765);
+      case 'yellow': return const Color(0xFFFFC928);
+      case 'red': return const Color(0xFFE74747);
+      default: return const Color(0xFF268BEA);
+    }
   }
 
-  Widget _buildCenterHome() {
-    return Expanded(
-      flex: 3,
-      child: Container(
-        decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: Colors.black, width: 1.5)),
-        child: Center(
-            child: Icon(Icons.emoji_events,
-                color: Colors.amber.shade700, size: 28)),
-      ),
-    );
+  List<int> _cellForToken(String color, int progress, int tokenIndex) {
+    if (progress == 0) return _homeSlots[color]![tokenIndex];
+    if (progress >= 52) return _homeLanes[color]![progress - 52];
+    return _trackCells[(_startOffsets[color]! + progress - 1) % 52];
   }
 
-  Widget _buildVerticalPath({required bool isTop}) {
-    return Expanded(
-      flex: 3,
-      child: Container(
-        decoration:
-            BoxDecoration(border: Border.all(color: Colors.black, width: 1)),
-        child: GridView.builder(
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3),
-          itemCount: 18,
-          itemBuilder: (context, index) {
-            int calculatedPos = isTop ? (18 - index) : (19 + index);
-            return _buildPathCell(calculatedPos);
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHorizontalPath({required bool isLeft}) {
-    return Expanded(
-      flex: 6,
-      child: Container(
-        decoration:
-            BoxDecoration(border: Border.all(color: Colors.black, width: 1)),
-        child: GridView.builder(
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 6),
-          itemCount: 18,
-          itemBuilder: (context, index) {
-            int calculatedPos = isLeft ? (index + 1) : (37 + index);
-            return _buildPathCell(calculatedPos);
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPathCell(int cellPosition) {
-    List<Widget> gutiWidgets = [];
-    _gutiPositions.forEach((colorKey, positions) {
-      if (colorKey == 'green' && _selectedTotalPlayers < 3) return;
-      if (colorKey == 'yellow' && _selectedTotalPlayers < 4) return;
-
-      Color actualColor = colorKey == 'blue'
-          ? Colors.blue
-          : (colorKey == 'red'
-              ? Colors.red
-              : (colorKey == 'green' ? Colors.green : Colors.yellow));
-
-      for (int i = 0; i < 4; i++) {
-        if (positions[i] == cellPosition) {
-          bool triggerGlow = _isMyTurn &&
-              _hasRolledDice &&
-              colorKey == myColor &&
-              _isGutiMovable(colorKey, i, _diceValue);
-          gutiWidgets.add(
-            GestureDetector(
-              onTap: () => _onGutiTap(colorKey, i),
-              child: Padding(
-                padding: const EdgeInsets.all(1),
-                child: _build3DGuti(actualColor,
-                    size: 14, enableGlow: triggerGlow),
-              ),
-            ),
-          );
-        }
+  Widget _buildLudoGrid() {
+    final tokenAt = <String, List<String>>{};
+    for (final color in colorsList) {
+      if (color == 'green' && _selectedTotalPlayers < 3) continue;
+      if (color == 'yellow' && _selectedTotalPlayers < 4) continue;
+      for (var i = 0; i < 4; i++) {
+        final cell = _cellForToken(color, _gutiPositions[color]![i], i);
+        final key = cell[0].toString() + ':' + cell[1].toString();
+        (tokenAt[key] ??= <String>[]).add(color + ':' + i.toString());
       }
-    });
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.black.withOpacity(0.12), width: 0.5),
-      ),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: gutiWidgets,
-      ),
+    }
+    return GridView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      itemCount: 225,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 15),
+      itemBuilder: (context, index) {
+        final row = index ~/ 15, col = index % 15;
+        final key = row.toString() + ':' + col.toString();
+        Color bg = Colors.white;
+        if (row < 6 && col < 6) bg = const Color(0xFFE4F5EA);
+        if (row < 6 && col > 8) bg = const Color(0xFFFFF5D6);
+        if (row > 8 && col < 6) bg = const Color(0xFFE1F0FF);
+        if (row > 8 && col > 8) bg = const Color(0xFFFFE5E5);
+        final trackIndex = _trackCells.indexWhere((p) => p[0] == row && p[1] == col);
+        if (trackIndex >= 0) {
+          bg = const Color(0xFFFAFAFA);
+          if ([0,8,13,21,26,34,39,47].contains(trackIndex)) bg = const Color(0xFFFFF1B8);
+        }
+        for (final lane in _homeLanes.entries) {
+          if (lane.value.any((p) => p[0] == row && p[1] == col)) {
+            bg = _colorFor(lane.key).withValues(alpha: .28);
+          }
+        }
+        if (row >= 6 && row <= 8 && col >= 6 && col <= 8) bg = const Color(0xFFFFF0C2);
+        final tokenWidgets = <Widget>[];
+        for (final id in tokenAt[key] ?? const <String>[]) {
+          final parts = id.split(':');
+          final color = parts[0], tokenIndex = int.parse(parts[1]);
+          final canTap = _isMyTurn && _hasRolledDice && color == myColor &&
+              _isGutiMovable(color, tokenIndex, _diceValue);
+          tokenWidgets.add(GestureDetector(
+            onTap: () => _onGutiTap(color, tokenIndex),
+            child: _build3DGuti(_colorFor(color), size: 17, enableGlow: canTap),
+          ));
+        }
+        return Container(
+          margin: const EdgeInsets.all(.35),
+          decoration: BoxDecoration(color: bg, border: Border.all(color: const Color(0xFFD5D8DE), width: .45)),
+          child: Stack(alignment: Alignment.center, children: [
+            if (trackIndex >= 0 && [0,13,26,39].contains(trackIndex))
+              Icon(Icons.play_arrow_rounded, size: 13, color: Colors.black.withValues(alpha: .28)),
+            if (tokenWidgets.isNotEmpty) Wrap(alignment: WrapAlignment.center, children: tokenWidgets),
+            if (row == 7 && col == 7) const Icon(Icons.emoji_events_rounded, color: Color(0xFFE9A400), size: 22),
+          ]),
+        );
+      },
     );
   }
 
-  Widget _build3DGuti(Color color,
-      {double size = 24, bool enableGlow = false}) {
+  Widget _build3DGuti(Color color, {double size = 24, bool enableGlow = false}) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
+      duration: const Duration(milliseconds: 180),
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [
-            Colors.white.withOpacity(0.95),
-            color,
-            color.withOpacity(0.75)
-          ],
-          center: const Alignment(-0.3, -0.3),
-          radius: 0.75,
-        ),
-        boxShadow: [
-          if (enableGlow)
-            BoxShadow(
-              color: Colors.greenAccent.shade400,
-              blurRadius: 10,
-              spreadRadius: 3,
-            )
-          else
-            const BoxShadow(
-              color: Colors.black38,
-              blurRadius: 3,
-              offset: Offset(1, 2),
-            ),
-        ],
-      ),
-      child: Center(
-        child: Container(
-          width: size * 0.35,
-          height: size * 0.35,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.black.withOpacity(0.15),
-          ),
-        ),
+        gradient: RadialGradient(colors: [Colors.white.withValues(alpha: .95), color, color.withValues(alpha: .8)], center: const Alignment(-.3, -.3)),
+        border: Border.all(color: Colors.white.withValues(alpha: .8), width: 1),
+        boxShadow: [BoxShadow(color: enableGlow ? Colors.greenAccent : Colors.black38, blurRadius: enableGlow ? 9 : 3, spreadRadius: enableGlow ? 2 : 0, offset: const Offset(1,2))],
       ),
     );
   }
+
 }
