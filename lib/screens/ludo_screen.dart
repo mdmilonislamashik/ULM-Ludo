@@ -646,7 +646,8 @@ class _LudoScreenState extends State<LudoScreen> {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final boardSize = (constraints.maxWidth - 20).clamp(280.0, 500.0).toDouble();
+            final diceGutter = ((constraints.maxWidth - 280) / 2).clamp(18.0, 42.0).toDouble();
+            final boardSize = (constraints.maxWidth - 20 - diceGutter * 2).clamp(240.0, 500.0).toDouble();
             return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(6, 16, 6, 28),
               child: Center(
@@ -715,7 +716,18 @@ class _LudoScreenState extends State<LudoScreen> {
                         ]),
                       ),
                       const SizedBox(height: 20),
-                      Container(
+                      SizedBox(
+                        width: boardSize + diceGutter * 2,
+                        height: boardSize + diceGutter * 2,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Positioned(
+                              left: diceGutter,
+                              top: diceGutter,
+                              width: boardSize,
+                              height: boardSize,
+                              child:                       Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(23),
@@ -743,6 +755,26 @@ class _LudoScreenState extends State<LudoScreen> {
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: _buildLudoGrid(),
+                        ),
+                      ),,
+                            ),
+                            Positioned(
+                              left: 0, top: 0, width: diceGutter, height: diceGutter,
+                              child: Center(child: _buildCornerDice('green', diceGutter)),
+                            ),
+                            Positioned(
+                              right: 0, top: 0, width: diceGutter, height: diceGutter,
+                              child: Center(child: _buildCornerDice('yellow', diceGutter)),
+                            ),
+                            Positioned(
+                              left: 0, bottom: 0, width: diceGutter, height: diceGutter,
+                              child: Center(child: _buildCornerDice('blue', diceGutter)),
+                            ),
+                            Positioned(
+                              right: 0, bottom: 0, width: diceGutter, height: diceGutter,
+                              child: Center(child: _buildCornerDice('red', diceGutter)),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 18),
@@ -941,16 +973,9 @@ class _LudoScreenState extends State<LudoScreen> {
         !_gameFinished;
     final accent = _colorFor(color);
     final phase = _yardAnimationPhase * (_isRolling ? 3.2 : 1.0);
-    final size = cellSize * 1.12;
-    final isRight = color == 'yellow' || color == 'red';
-    final isBottom = color == 'blue' || color == 'red';
+    final size = cellSize * .82;
 
-    return Positioned(
-      left: cellSize * (isRight ? 8.08 : 5.80),
-      top: cellSize * (isBottom ? 8.08 : 5.80),
-      width: size,
-      height: size,
-      child: GestureDetector(
+    return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: isEnabled ? _handleDiceRoll : null,
         child: AnimatedOpacity(
@@ -958,7 +983,7 @@ class _LudoScreenState extends State<LudoScreen> {
           opacity: isCurrentPlayer ? 1 : .62,
           child: Transform.translate(
             offset: isCurrentPlayer
-                ? Offset(sin(phase * 1.15) * cellSize * .07,
+                ? Offset(sin(phase * 1.15) * size * .07,
                     cos(phase * 1.35) * cellSize * .07)
                 : Offset.zero,
             child: Transform(
@@ -971,7 +996,7 @@ class _LudoScreenState extends State<LudoScreen> {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(cellSize * .24),
+                  borderRadius: BorderRadius.circular(size * .24),
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -987,7 +1012,7 @@ class _LudoScreenState extends State<LudoScreen> {
                     BoxShadow(
                       color: Colors.black.withOpacity(.48),
                       blurRadius: isCurrentPlayer ? 10 : 5,
-                      offset: Offset(0, cellSize * .18),
+                      offset: Offset(0, size * .18),
                     ),
                     if (isCurrentPlayer)
                       BoxShadow(
@@ -1044,7 +1069,6 @@ class _LudoScreenState extends State<LudoScreen> {
             ),
           ),
         ),
-      ),
     );
   }
 
@@ -1211,10 +1235,6 @@ class _LudoScreenState extends State<LudoScreen> {
             _buildAnimatedHomeCorner('yellow', cellSize),
             _buildAnimatedHomeCorner('blue', cellSize),
             _buildAnimatedHomeCorner('red', cellSize),
-            _buildCornerDice('green', cellSize),
-            _buildCornerDice('yellow', cellSize),
-            _buildCornerDice('blue', cellSize),
-            _buildCornerDice('red', cellSize),
             ...visibleTokens,
           ],
         );
