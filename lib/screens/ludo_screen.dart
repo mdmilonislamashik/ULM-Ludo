@@ -60,6 +60,7 @@ class _LudoScreenState extends State<LudoScreen> {
   bool _gameFinished = false;
   bool _isSubmittingMove = false;
   final Set<String> _animatingTokens = <String>{};
+  final Map<String, Offset> _visualTokenCells = <String, Offset>{};
   Timer? _yardAnimationTimer;
   double _yardAnimationPhase = 0;
   // Per-player streak: the third consecutive six forfeits the current turn.
@@ -123,6 +124,9 @@ class _LudoScreenState extends State<LudoScreen> {
 
   String get _activeLocalPlayer =>
       widget.allPlayers[_currentTurnIndex];
+
+  String get _activeTurnColor =>
+      colorsList[_currentTurnIndex % colorsList.length];
 
   bool _hasAnyMove(String color, int dice) =>
       List.generate(4, (i) => i).any((i) => _isGutiMovable(color, i, dice));
@@ -254,14 +258,15 @@ class _LudoScreenState extends State<LudoScreen> {
     if (!mounted || _gameFinished) return;
     final oldPos = _gutiPositions[color]![index];
     final nextPos = oldPos == 0 ? 1 : oldPos + diceValue;
-    // প্রতিটি ঘর আলাদা করে অ্যানিমেট করে ঘুঁটিকে এগিয়ে নেওয়া হয়।
+    // Move one square at a time. Diagonal joins get an orthogonal waypoint
+    // so the pawn follows the Ludo track instead of cutting across corners.
     for (var step = oldPos == 0 ? 1 : oldPos + 1; step <= nextPos; step++) {
       if (!mounted || _gameFinished) return;
+      await _animateTokenStep(color, index, step == 1 && oldPos == 0 ? 0 : step - 1, step);
+      if (!mounted || _gameFinished) return;
       setState(() {
-        _gutiPositions[color]![index] = step;
         _statusMessage = '${color.toUpperCase()} ঘুঁটি ${step - (oldPos == 0 ? 0 : oldPos)} / $diceValue ঘর এগোচ্ছে…';
       });
-      await Future.delayed(const Duration(milliseconds: 115));
     }
     if (!mounted) return;
     final wasCaptured = _checkGutiCut(color, nextPos);
@@ -421,15 +426,53 @@ class _LudoScreenState extends State<LudoScreen> {
       if (target > start) {
         for (var step = start == 0 ? 1 : start + 1; step <= target; step++) {
           if (!mounted) return;
-          setState(() => _gutiPositions[color]![index] = step);
-          await Future.delayed(const Duration(milliseconds: 115));
+          await _animateTokenStep(color, index, step == 1 && start == 0 ? 0 : step - 1, step);
         }
       } else if (mounted) {
-        setState(() => _gutiPositions[color]![index] = target);
+        setState(() {
+          _gutiPositions[color]![index] = target;
+          _visualTokenCells.remove(tokenKey);
+        });
       }
     } finally {
       _animatingTokens.remove(tokenKey);
+      _visualTokenCells.remove(tokenKey);
     }
+  }
+
+  Future<void> _animateTokenStep(
+    String color,
+    int index,
+    int fromProgress,
+    int toProgress,
+  ) async {
+    if (!mounted) return;
+    final tokenKey = '$color-$index';
+    final fromCell = _cellForToken(color, fromProgress, index);
+    final toCell = _cellForToken(color, toProgress, index);
+    final fromRow = fromCell[0];
+    final fromCol = fromCell[1];
+    final toRow = toCell[0];
+    final toCol = toCell[1];
+    final isDiagonal = fromProgress > 0 &&
+        fromProgress < 52 &&
+        toProgress > 0 &&
+        toProgress < 52 &&
+        (fromRow - toRow).abs() == 1 &&
+        (fromCol - toCol).abs() == 1;
+
+    if (isDiagonal) {
+      // Take the horizontal side of the corner first, then turn vertically.
+      setState(() => _visualTokenCells[tokenKey] = Offset(toCol.toDouble(), fromRow.toDouble()));
+      await Future.delayed(const Duration(milliseconds: 55));
+      if (!mounted) return;
+    }
+
+    setState(() {
+      _gutiPositions[color]![index] = toProgress;
+      _visualTokenCells.remove(tokenKey);
+    });
+    await Future.delayed(const Duration(milliseconds: 110));
   }
 
   // ⚔️ ঘুঁটি কাটার লজিক (লুডু কিং স্টাইল)
@@ -845,7 +888,9 @@ class _LudoScreenState extends State<LudoScreen> {
 
   Widget _buildAnimatedHomeCorner(String color, double cellSize) {
     final accent = _colorFor(color);
-    final pulse = .5 + .5 * sin(_yardAnimationPhase);
+    final isActiveCorner = colorsList.isNotEmpty && color == _activeTurnColor;
+    final pulse = isActiveCorner ? .5 + .5 * sin(_yardAnimationPhase) : 0.0;
+    // Only the current player's corner animates; inactive corners stay still.
     // Slightly inset home pads leave more breathing room around the track.
     final cornerSize = cellSize * 5.75;
     final isRight = color == 'yellow' || color == 'red';
@@ -856,12 +901,14 @@ class _LudoScreenState extends State<LudoScreen> {
       'blue' => Icons.waves_rounded,
       _ => Icons.local_fire_department_rounded,
     };
-    final Widget emblem = switch (color) {
-      'green' => Transform.scale(scale: .96 + pulse * .08, child: Icon(icon, color: Colors.white, size: cellSize * 1.25)),
-      'yellow' => Transform.rotate(angle: _yardAnimationPhase * .22, child: Icon(icon, color: Colors.white, size: cellSize * 1.25)),
-      'blue' => Transform.translate(offset: Offset(0, sin(_yardAnimationPhase * 1.2) * cellSize * .1), child: Icon(icon, color: Colors.white, size: cellSize * 1.25)),
-      _ => Transform.scale(scale: .94 + pulse * .1, child: Icon(icon, color: Colors.white, size: cellSize * 1.25)),
-    };
+    final Widget emblem = !isActiveCorner
+        ? Icon(icon, color: Colors.white, size: cellSize * 1.25)
+        : switch (color) {
+            'green' => Transform.scale(scale: .96 + pulse * .08, child: Icon(icon, color: Colors.white, size: cellSize * 1.25)),
+            'yellow' => Transform.rotate(angle: _yardAnimationPhase * .22, child: Icon(icon, color: Colors.white, size: cellSize * 1.25)),
+            'blue' => Transform.translate(offset: Offset(0, sin(_yardAnimationPhase * 1.2) * cellSize * .1), child: Icon(icon, color: Colors.white, size: cellSize * 1.25)),
+            _ => Transform.scale(scale: .94 + pulse * .1, child: Icon(icon, color: Colors.white, size: cellSize * 1.25)),
+          };
     return Positioned(
       left: isRight ? cellSize * 9.125 : cellSize * .125,
       top: isBottom ? cellSize * 9.125 : cellSize * .125,
@@ -907,7 +954,7 @@ class _LudoScreenState extends State<LudoScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final cellSize = constraints.maxWidth / 15;
-        final tokenSize = (cellSize * .84).clamp(14.0, 30.0);
+        final tokenSize = (cellSize * .88).clamp(16.0, 32.0);
         final visibleTokens = <Widget>[];
 
         // Render every assigned seat. In a two-player match the second
@@ -917,6 +964,8 @@ class _LudoScreenState extends State<LudoScreen> {
           for (var i = 0; i < 4; i++) {
             final position = _gutiPositions[color]![i];
             final cell = _cellForToken(color, position, i);
+            final visualCell = _visualTokenCells['$color-$i'] ??
+                Offset(cell[1].toDouble(), cell[0].toDouble());
             final canTap = _isMyTurn &&
                 _hasRolledDice &&
                 color == myColor &&
@@ -929,14 +978,14 @@ class _LudoScreenState extends State<LudoScreen> {
               Offset(.16, .16),
             ];
             final offset = offsets[i];
-            final left = (cell[1] + .5 + offset.dx) * cellSize - tokenSize / 2;
-            final top = (cell[0] + .5 + offset.dy) * cellSize - tokenSize / 2;
+            final left = (visualCell.dx + .5 + offset.dx) * cellSize - tokenSize / 2;
+            final top = (visualCell.dy + .5 + offset.dy) * cellSize - tokenSize / 2;
 
             visibleTokens.add(
               AnimatedPositioned(
                 key: ValueKey<String>('token-$color-$i'),
-                duration: const Duration(milliseconds: 460),
-                curve: Curves.easeInOutCubic,
+                duration: const Duration(milliseconds: 55),
+                curve: Curves.linear,
                 left: left,
                 top: top,
                 width: tokenSize,
@@ -1080,8 +1129,10 @@ class _LudoScreenState extends State<LudoScreen> {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
+        border: Border.all(color: Colors.white.withOpacity(.72), width: 1),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(.42), blurRadius: 3, offset: const Offset(1.5, 2.5)),
+          BoxShadow(color: Colors.black.withOpacity(.48), blurRadius: 4, offset: const Offset(1.5, 3)),
+          BoxShadow(color: Color.lerp(color, Colors.white, .38)!.withOpacity(.35), blurRadius: 2, offset: const Offset(-1, -1)),
           if (enableGlow) BoxShadow(color: const Color(0xFF8FFFF0).withOpacity(.9), blurRadius: 11, spreadRadius: 2),
         ],
       ),
