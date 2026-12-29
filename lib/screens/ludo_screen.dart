@@ -71,6 +71,8 @@ class _LudoScreenState extends State<LudoScreen> {
   @override
   void initState() {
     super.initState();
+    // Keep the match immersive; responsive layout uses the full available viewport.
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _yardAnimationTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
       if (!mounted) return;
       setState(() => _yardAnimationPhase = (_yardAnimationPhase + .055) % (2 * pi));
@@ -592,6 +594,7 @@ class _LudoScreenState extends State<LudoScreen> {
 
   @override
   void dispose() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _diceTimer?.cancel();
     _diceResponseTimer?.cancel();
     _aiTimer?.cancel();
@@ -604,36 +607,7 @@ class _LudoScreenState extends State<LudoScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF0B1022),
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('ULM LUDO', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.8)),
-            Text(widget.isComputerMode ? 'COMPUTER MATCH' : (widget.isLocalMultiplayer ? 'LOCAL PASS & PLAY' : 'ROOM  ${widget.roomCode}'), style: const TextStyle(fontSize: 10, color: Color(0xFFD2C9FF), letterSpacing: 1.5)),
-          ],
-        ),
-        centerTitle: false,
-        backgroundColor: const Color(0xFF17183B),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 14, top: 10, bottom: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFF29264F),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFF6455A7)),
-            ),
-            child: Row(children: [
-              const Icon(Icons.people_alt_rounded, color: Color(0xFFFFD77A), size: 15),
-              const SizedBox(width: 6),
-              Text(widget.isComputerMode || widget.isLocalMultiplayer ? '${widget.allPlayers.length} PLAYERS' : '${widget.allPlayers.length}/${widget.totalPlayers}',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-            ]),
-          ),
-        ],
-      ),
+      appBar: null,
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -644,10 +618,15 @@ class _LudoScreenState extends State<LudoScreen> {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final diceGutter = ((constraints.maxWidth - 300) / 2).clamp(52.0, 60.0).toDouble();
-            final boardSize = (constraints.maxWidth - 20 - diceGutter * 2).clamp(240.0, 500.0).toDouble();
+            // Use both viewport dimensions so the board grows as large as possible
+            // without clipping on narrow, tall, short, or landscape displays.
+            final maxBoardByWidth = min(constraints.maxWidth - 12, 548.0);
+            final maxBoardByHeight = (constraints.maxHeight - 250) / 1.24;
+            final boardSize = min(maxBoardByWidth, maxBoardByHeight)
+                .clamp(220.0, 900.0).toDouble();
+            final diceGutter = (boardSize * .12).clamp(42.0, 62.0).toDouble();
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(6, 16, 6, 28),
+              padding: const EdgeInsets.fromLTRB(6, 8, 6, 12),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
@@ -713,15 +692,15 @@ class _LudoScreenState extends State<LudoScreen> {
                             style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700))),
                         ]),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 8),
                       SizedBox(
-                        width: boardSize + diceGutter * 2,
+                        width: boardSize,
                         height: boardSize + diceGutter * 2,
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
                             Positioned(
-                              left: diceGutter,
+                              left: 0,
                               top: diceGutter,
                               width: boardSize,
                               height: boardSize,
@@ -786,7 +765,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 8),
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -820,7 +799,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 8),
                       Text('ULM LUDO  •  ONLINE MATCH',
                         style: TextStyle(color: Colors.white.withOpacity(.35), fontSize: 10,
                           letterSpacing: 1.8, fontWeight: FontWeight.w800)),
