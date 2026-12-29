@@ -74,7 +74,26 @@ class _LudoScreenState extends State<LudoScreen> {
     });
 
     _selectedTotalPlayers = widget.totalPlayers;
-    colorsList = widget.playerColors ?? [widget.preferredColor, ...['blue', 'red', 'green', 'yellow'].where((color) => color != widget.preferredColor)];
+    const oppositeCorner = {
+      'blue': 'yellow',
+      'yellow': 'blue',
+      'green': 'red',
+      'red': 'green',
+    };
+    // In a two-player computer match, enforce the opposite board corner here
+    // as well, rather than relying only on the home-screen seat preview.
+    // Board mapping: blue=bottom-left, yellow=top-right,
+    // green=top-left, red=bottom-right.
+    if (widget.isComputerMode && widget.totalPlayers == 2) {
+      colorsList = [
+        widget.preferredColor,
+        oppositeCorner[widget.preferredColor] ?? 'yellow',
+      ];
+    } else {
+      colorsList = widget.playerColors ??
+          [widget.preferredColor, ...['blue', 'red', 'green', 'yellow']
+              .where((color) => color != widget.preferredColor)];
+    }
 
     // অল প্লেয়ার লিস্টে নিজের পজিশন অনুযায়ী কালার নির্ধারণ
     int myIndex = widget.allPlayers.indexOf(widget.userId);
