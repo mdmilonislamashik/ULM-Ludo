@@ -667,12 +667,12 @@ class _LudoScreenState extends State<LudoScreen> {
             // Use both viewport dimensions so the board grows as large as possible
             // without clipping on narrow, tall, short, or landscape displays.
             final maxBoardByWidth = min(constraints.maxWidth - 12, 548.0);
-            final maxBoardByHeight = (constraints.maxHeight - 360) / 1.40;
+            final maxBoardByHeight = (constraints.maxHeight - 430) / 1.40;
             final boardSize = min(maxBoardByWidth, maxBoardByHeight)
                 .clamp(220.0, 900.0).toDouble();
-            final diceGutter = (boardSize * .19).clamp(82.0, 102.0).toDouble();
+            final diceGutter = (boardSize * .25).clamp(112.0, 138.0).toDouble();
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 30),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 44),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
@@ -804,7 +804,7 @@ class _LudoScreenState extends State<LudoScreen> {
                             // two above the board and two below it. The side gutters
                             // remain clear, and no die overlaps the playable grid.
                             Positioned(
-                              left: boardSize * .13, right: boardSize * .13, top: 0,
+                              left: boardSize * .16, right: boardSize * .16, top: 0,
                               height: diceGutter,
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -816,7 +816,7 @@ class _LudoScreenState extends State<LudoScreen> {
                               ),
                             ),
                             Positioned(
-                              left: boardSize * .13, right: boardSize * .13, bottom: 0,
+                              left: boardSize * .16, right: boardSize * .16, bottom: 0,
                               height: diceGutter,
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -830,7 +830,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 34),
                       Text('ULM LUDO  •  ONLINE MATCH',
                         style: TextStyle(color: Colors.white.withOpacity(.35), fontSize: 10,
                           letterSpacing: 1.8, fontWeight: FontWeight.w800)),
@@ -993,6 +993,7 @@ class _LudoScreenState extends State<LudoScreen> {
     final size = max(22.0, cellSize * .66);
     final progress = isThisDiceRolling ? _diceRollProgress : 0.0;
     final shownValue = _diceValuesByColor[color] ?? 1;
+    final settledValue = isThisDiceRolling ? shownValue : (_hasVisibleDiceResult && isCurrentPlayer ? _diceValue : shownValue);
 
     Widget face(int value, {double shade = 0}) {
       const pipLayout = <int, List<Offset>>{
@@ -1075,28 +1076,11 @@ class _LudoScreenState extends State<LudoScreen> {
       );
     }
 
-    Widget positionedFace(
-      int value, {
-      double shade = 0,
-      double rx = 0,
-      double ry = 0,
-    }) {
-      final transform = Matrix4.identity()
-        ..rotateX(rx)
-        ..rotateY(ry)
-        ..translate(0.0, 0.0, size / 2);
-      return Transform(
-        alignment: Alignment.center,
-        transform: transform,
-        child: face(value, shade: shade),
-      );
-    }
-
-    final restingX = isCurrentPlayer ? -.035 : -.025;
-    final restingY = isCurrentPlayer ? .035 : .025;
-    final rollX = isThisDiceRolling ? progress * 6 * pi : 0.0;
-    final rollY = isThisDiceRolling ? progress * 8 * pi : 0.0;
-    final rollZ = isThisDiceRolling ? progress * 4 * pi : 0.0;
+    final restingX = 0.0;
+    final restingY = 0.0;
+    final rollX = isThisDiceRolling ? sin(progress * 2 * pi) * 2.2 : 0.0;
+    final rollY = isThisDiceRolling ? cos(progress * 2 * pi) * 2.2 : 0.0;
+    final rollZ = isThisDiceRolling ? progress * 2 * pi : 0.0;
 
     return SizedBox(
       width: max(72.0, size * 1.38),
@@ -1127,12 +1111,46 @@ class _LudoScreenState extends State<LudoScreen> {
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      positionedFace(shownValue),
-                      positionedFace(7 - shownValue, shade: .75, ry: pi),
-                      positionedFace(3, shade: .42, ry: pi / 2),
-                      positionedFace(4, shade: .62, ry: -pi / 2),
-                      positionedFace(2, shade: .22, rx: -pi / 2),
-                      positionedFace(5, shade: .88, rx: pi / 2),
+                      Positioned(
+                        left: size * .08,
+                        top: size * .09,
+                        child: Container(
+                          width: size * .88,
+                          height: size * .88,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(size * .20),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color.lerp(accent, Colors.black, .28)!,
+                                Color.lerp(accent, Colors.black, .58)!,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.topLeft,
+                        child: face(settledValue),
+                      ),
+                      Positioned(
+                        right: size * .04,
+                        bottom: size * .025,
+                        child: Container(
+                          width: size * .10,
+                          height: size * .78,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(size * .06),
+                            gradient: LinearGradient(
+                              colors: [
+                                Color.lerp(accent, Colors.white, .12)!,
+                                Color.lerp(accent, Colors.black, .42)!,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
