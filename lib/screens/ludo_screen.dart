@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:audioplayers/audioplayers.dart';
 import '../services/socket_service.dart';
 
 class LudoScreen extends StatefulWidget {
@@ -34,6 +35,9 @@ class LudoScreen extends StatefulWidget {
 
 class _LudoScreenState extends State<LudoScreen> {
   final SocketService _socketService = SocketService();
+  final AudioPlayer _diceAudioPlayer = AudioPlayer();
+  final AudioPlayer _moveAudioPlayer = AudioPlayer();
+  final AudioPlayer _eventAudioPlayer = AudioPlayer();
   final int maxPosition = 57;
 
   // ৪টি কালারের ঘুঁটি ট্র্যাকিং (০ মানে হোমে বা লকড আছে)
@@ -288,7 +292,10 @@ class _LudoScreenState extends State<LudoScreen> {
     }
     if (!mounted) return;
     final wasCaptured = _checkGutiCut(color, nextPos);
-    if (wasCaptured) setState(() {});
+    if (wasCaptured) {
+      setState(() {});
+      unawaited(_playEventSound('audio/capture.wav'));
+    }
     HapticFeedback.lightImpact();
     if (wasCaptured) HapticFeedback.mediumImpact();
 
@@ -455,6 +462,7 @@ class _LudoScreenState extends State<LudoScreen> {
 
   Future<void> _celebrateTokenHome(String color, int index) async {
     if (!mounted) return;
+    unawaited(_playEventSound('audio/home.wav'));
     final tokenKey = '$color-$index';
     setState(() {
       _celebratingTokenKey = tokenKey;
@@ -501,6 +509,8 @@ class _LudoScreenState extends State<LudoScreen> {
     int toProgress,
   ) async {
     if (!mounted) return;
+    // Exactly one sound is triggered for each square advanced.
+    unawaited(_playMoveStepSound());
     final tokenKey = '$color-$index';
     final fromCell = _cellForToken(color, fromProgress, index);
     final toCell = _cellForToken(color, toProgress, index);
@@ -556,6 +566,7 @@ class _LudoScreenState extends State<LudoScreen> {
   void _animateDice(String color, int finalValue, VoidCallback onComplete) {
     _diceTimer?.cancel();
     if (!mounted) return;
+    unawaited(_playDiceRollSound());
     setState(() {
       _isRolling = true;
       _rollingDiceColor = color;
@@ -637,6 +648,51 @@ class _LudoScreenState extends State<LudoScreen> {
     _socketService.sendDiceRoll(widget.roomCode);
   }
 
+  Future<void> _playDiceRollSound() async {
+    try {
+      await _diceAudioPlayer.stop();
+      await _diceAudioPlayer.setReleaseMode(ReleaseMode.stop);
+      await _diceAudioPlayer.play(
+        AssetSource('audio/dice_roll.wav'),
+        volume: .95,
+      );
+    } catch (_) {
+      // Audio is optional and must never interrupt gameplay.
+    }
+  }
+
+  // Each square gets its own short-lived player. Do not stop/restart a shared
+  // player here: rapid animation steps would cut off earlier sounds entirely.
+  Future<void> _playMoveStepSound() async {
+    AudioPlayer? stepPlayer;
+    try {
+      stepPlayer = AudioPlayer();
+      await stepPlayer.setReleaseMode(ReleaseMode.stop);
+      await stepPlayer.play(
+        AssetSource('audio/token_step.wav'),
+        volume: .9,
+      );
+      await stepPlayer.onPlayerComplete.first.timeout(
+        const Duration(milliseconds: 500),
+        onTimeout: () {},
+      );
+    } catch (_) {
+      // Continue the move even when sound playback is unavailable.
+    } finally {
+      if (stepPlayer != null) {
+        await stepPlayer.dispose();
+      }
+    }
+  }
+
+  Future<void> _playEventSound(String asset) async {
+    try {
+      await _eventAudioPlayer.stop();
+      await _eventAudioPlayer.setReleaseMode(ReleaseMode.stop);
+      await _eventAudioPlayer.play(AssetSource(asset), volume: .9);
+    } catch (_) {}
+  }
+
   bool _isGutiMovable(String color, int index, int diceVal) {
     int currentPos = _gutiPositions[color]![index];
     if (currentPos == 0 && diceVal == 6) return true;
@@ -645,18 +701,36 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   void _onGutiTap(String color, int gutiIndex) {
-    if (!_isMyTurn || !_hasRolledDice || _isSubmittingMove || color != myColor) return;
-    if (!_isGutiMovable(color, gutiIndex, _diceValue)) return;
+    if (!_isMyTurn || !_hasRolledDice || _isSubmittingMove) return;
+
+    // A pawn covering another pawn must never block a legal move.
+    // If the tapped pawn is not movable (or belongs to an opponent), find
+    // a movable pawn of the active player on the same board cell.
+    var selectedIndex = gutiIndex;
+    final tappedPosition = _gutiPositions[color]![gutiIndex];
+    final tappedCell = _cellForToken(color, tappedPosition, gutiIndex);
+    final tappedIsMovable = color == myColor &&
+        _isGutiMovable(myColor, gutiIndex, _diceValue);
+    if (!tappedIsMovable) {
+      final candidates = List<int>.generate(4, (i) => i).where((i) {
+        if (!_isGutiMovable(myColor, i, _diceValue)) return false;
+        final ownPosition = _gutiPositions[myColor]![i];
+        final ownCell = _cellForToken(myColor, ownPosition, i);
+        return ownCell[0] == tappedCell[0] && ownCell[1] == tappedCell[1];
+      }).toList();
+      if (candidates.isEmpty) return;
+      selectedIndex = candidates.first;
+    }
     HapticFeedback.selectionClick();
 
     if (widget.isComputerMode || widget.isLocalMultiplayer) {
-      _completeLocalMove(color, gutiIndex, _diceValue);
+      _completeLocalMove(myColor, selectedIndex, _diceValue);
       return;
     }
-    int currentPos = _gutiPositions[color]![gutiIndex];
-    int nextPos = currentPos == 0 ? 1 : currentPos + _diceValue;
+    final currentPos = _gutiPositions[myColor]![selectedIndex];
+    final nextPos = currentPos == 0 ? 1 : currentPos + _diceValue;
     setState(() => _isSubmittingMove = true);
-    _socketService.sendMove(widget.roomCode, myColor, gutiIndex, nextPos, _diceValue);
+    _socketService.sendMove(widget.roomCode, myColor, selectedIndex, nextPos, _diceValue);
   }
 
   @override
@@ -666,6 +740,9 @@ class _LudoScreenState extends State<LudoScreen> {
     _diceResponseTimer?.cancel();
     _aiTimer?.cancel();
     _yardAnimationTimer?.cancel();
+    unawaited(_diceAudioPlayer.dispose());
+    unawaited(_moveAudioPlayer.dispose());
+    unawaited(_eventAudioPlayer.dispose());
     if (!widget.isComputerMode && !widget.isLocalMultiplayer) _socketService.disconnect();
     super.dispose();
   }
