@@ -19,6 +19,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedPlayers = 2;
   bool _playWithComputer = true;
   int _selectedBots = 1;
+  String _selectedHomeColor = 'blue';
+  String _selectedBoardTheme = 'royal';
   bool _isConnecting = false;
   bool _hasNavigated = false;
   Timer? _connectionTimeout;
@@ -51,6 +53,8 @@ class _HomeScreenState extends State<HomeScreen> {
         totalPlayers: players.length,
         allPlayers: players,
         isComputerMode: true,
+        preferredColor: _selectedHomeColor,
+        boardTheme: _selectedBoardTheme,
       ),
     ));
   }
@@ -88,6 +92,8 @@ class _HomeScreenState extends State<HomeScreen> {
             roomCode: code,
             totalPlayers: totalPlayers,
             allPlayers: players,
+            preferredColor: _selectedHomeColor,
+            boardTheme: _selectedBoardTheme,
           ),
         ));
       },
@@ -106,9 +112,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     if (create) {
-      _socketService.createRoom(username, _selectedPlayers);
+      _socketService.createRoom(username, _selectedPlayers, preferredColor: _selectedHomeColor);
     } else {
-      _socketService.joinRoom(username, roomCode);
+      _socketService.joinRoom(username, roomCode, preferredColor: _selectedHomeColor);
     }
 
     _connectionTimeout?.cancel();
@@ -253,6 +259,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                       decoration: _fieldDecoration('আপনার নাম', Icons.person_outline_rounded).copyWith(counterText: ''),
                     ),
+                    const SizedBox(height: 14),
+                    _HomeCustomizer(selectedColor: _selectedHomeColor, selectedTheme: _selectedBoardTheme,
+                      onColorChanged: (v) => setState(() => _selectedHomeColor = v),
+                      onThemeChanged: (v) => setState(() => _selectedBoardTheme = v)),
                     const SizedBox(height: 14),
                     Container(
                       padding: const EdgeInsets.all(14),
@@ -493,6 +503,71 @@ class _ModeChoice extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _HomeCustomizer extends StatelessWidget {
+  final String selectedColor, selectedTheme;
+  final ValueChanged<String> onColorChanged, onThemeChanged;
+  const _HomeCustomizer({required this.selectedColor, required this.selectedTheme, required this.onColorChanged, required this.onThemeChanged});
+  static const colors = <String, Color>{
+    'blue': Color(0xFF2589E8), 'red': Color(0xFFE64B54),
+    'green': Color(0xFF19A66A), 'yellow': Color(0xFFF2B92C),
+  };
+  @override
+  Widget build(BuildContext context) {
+    const themes = <String, String>{'royal':'রয়্যাল', 'nature':'নেচার', 'ocean':'ওশান', 'galaxy':'গ্যালাক্সি'};
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: const Color(0xFF202247), borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF7668B8)),
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0,7))]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [Icon(Icons.palette_rounded, color: Color(0xFFFFD77A)), SizedBox(width:9),
+          Text('আপনার ঘর ও বোর্ড সাজান', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize:16))]),
+        const SizedBox(height:6),
+        const Text('কোন রঙের ঘর এবং কোন ছবির থিম ব্যবহার করবেন বেছে নিন।',
+          style: TextStyle(color: Color(0xFFB8B7D5), fontSize:12)),
+        const SizedBox(height:14),
+        const Text('আপনার ঘরের রঙ', style: TextStyle(color: Color(0xFFE9E6FF), fontWeight: FontWeight.w700)),
+        const SizedBox(height:9),
+        Wrap(spacing:8, runSpacing:8, children: colors.entries.map((e) {
+          final selected = selectedColor == e.key;
+          final label = e.key == 'blue' ? 'নীল' : e.key == 'red' ? 'লাল' : e.key == 'green' ? 'সবুজ' : 'হলুদ';
+          return InkWell(onTap: () => onColorChanged(e.key), borderRadius: BorderRadius.circular(13),
+            child: AnimatedContainer(duration: const Duration(milliseconds:180),
+              padding: const EdgeInsets.symmetric(horizontal:12, vertical:10),
+              decoration: BoxDecoration(color:e.value.withOpacity(selected ? .3 : .12),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color:selected ? Colors.white : e.value, width:selected ? 2 : 1)),
+              child: Row(mainAxisSize:MainAxisSize.min, children:[
+                Container(width:18,height:18,decoration:BoxDecoration(shape:BoxShape.circle,
+                  gradient:LinearGradient(colors:[Colors.white.withOpacity(.8),e.value,Color.lerp(e.value,Colors.black,.3)!]))),
+                const SizedBox(width:7), Text(label,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
+                if(selected) const Icon(Icons.check_circle,color:Colors.white,size:16),
+              ])));
+        }).toList()),
+        const SizedBox(height:15),
+        const Text('ছবির থিম নির্বাচন', style: TextStyle(color: Color(0xFFE9E6FF), fontWeight: FontWeight.w700)),
+        const SizedBox(height:9),
+        Wrap(spacing:8,runSpacing:8,children:themes.entries.map((e) {
+          final selected = selectedTheme == e.key;
+          final palette = e.key == 'nature' ? const [Color(0xFF1A8055),Color(0xFF8BCB78)]
+            : e.key == 'ocean' ? const [Color(0xFF075985),Color(0xFF38BDF8)]
+            : e.key == 'galaxy' ? const [Color(0xFF38206E),Color(0xFFB06CFF)]
+            : const [Color(0xFF6C4A9B),Color(0xFFE6B96B)];
+          return InkWell(onTap:()=>onThemeChanged(e.key),borderRadius:BorderRadius.circular(12),
+            child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),
+              decoration:BoxDecoration(gradient:LinearGradient(colors:palette),borderRadius:BorderRadius.circular(12),
+                border:Border.all(color:selected?Colors.white:Colors.white.withOpacity(.25),width:selected?2:1)),
+              child:Row(mainAxisSize:MainAxisSize.min,children:[
+                Icon(e.key=='nature'?Icons.forest_rounded:e.key=='ocean'?Icons.waves_rounded:e.key=='galaxy'?Icons.nightlight_round:Icons.workspace_premium_rounded,color:Colors.white,size:17),
+                const SizedBox(width:6),Text(e.value,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+                if(selected)const Icon(Icons.check,color:Colors.white,size:15),
+              ])));
+        }).toList()),
+      ]),
     );
   }
 }
