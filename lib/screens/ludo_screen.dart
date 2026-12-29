@@ -659,7 +659,8 @@ class _LudoScreenState extends State<LudoScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF17183B), Color(0xFF0B1022), Color(0xFF15112C)],
+            colors: [Color(0xFF25265C), Color(0xFF121A3D), Color(0xFF102B3C), Color(0xFF17112F)],
+            stops: [0.0, 0.38, 0.72, 1.0],
           ),
         ),
         child: LayoutBuilder(
@@ -719,7 +720,7 @@ class _LudoScreenState extends State<LudoScreen> {
                             const SizedBox(width: 9),
                             Text(
                               _hasVisibleDiceResult
-                                  ? 'সর্বশেষ দান: ${_diceValuesByColor[_activeTurnColor] ?? _diceValue}'
+                                  ? 'সর্বশেষ দান: $_diceValue'
                                   : (_isRolling ? 'ডাইস ঘুরছে…' : 'চাল দেওয়ার জন্য ডাইসে চাপ দিন'),
                               textAlign: TextAlign.center,
                               style: const TextStyle(color: Colors.white, fontSize: 15,
@@ -1213,7 +1214,7 @@ class _LudoScreenState extends State<LudoScreen> {
               isCurrentPlayer
                   ? (isThisDiceRolling
                       ? 'ঘুরছে...'
-                      : (_hasVisibleDiceResult ? 'দান: $shownValue' : 'আপনার ডাইস'))
+                      : (_hasVisibleDiceResult ? 'দান: $settledValue' : 'আপনার ডাইস'))
                   : 'অপেক্ষা করুন',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
