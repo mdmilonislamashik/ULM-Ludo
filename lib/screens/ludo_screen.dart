@@ -56,6 +56,7 @@ class _LudoScreenState extends State<LudoScreen> {
   final Map<String, int> _diceValuesByColor = {
     'green': 1, 'yellow': 1, 'blue': 1, 'red': 1,
   };
+  final Map<String, String> _playerColorById = {};
   double _diceRollProgress = 0;
   bool _hasVisibleDiceResult = false;
   bool _hasRolledDice = false;
@@ -353,6 +354,14 @@ class _LudoScreenState extends State<LudoScreen> {
             }
           }
           if (players.isNotEmpty) {
+            _playerColorById.clear();
+            for (final player in players) {
+              final id = player['id']?.toString() ?? '';
+              final color = player['color']?.toString() ?? '';
+              if (id.isNotEmpty && _gutiPositions.containsKey(color)) {
+                _playerColorById[id] = color;
+              }
+            }
             final assignedColors = players
                 .map((player) => player['color']?.toString() ?? '')
                 .where((color) => _gutiPositions.containsKey(color))
@@ -420,7 +429,8 @@ class _LudoScreenState extends State<LudoScreen> {
         _diceResponseTimer?.cancel();
         _diceResponseTimer = null;
         _isAwaitingDiceResult = false;
-        _animateDice(_activeTurnColor, diceValue, () {
+        final rollingColor = _playerColorById[playerId] ?? _activeTurnColor;
+        _animateDice(rollingColor, diceValue, () {
           if (!mounted) return;
           if (playerId == widget.userId) {
             setState(() {
