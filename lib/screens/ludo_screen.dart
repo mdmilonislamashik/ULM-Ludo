@@ -644,7 +644,7 @@ class _LudoScreenState extends State<LudoScreen> {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final diceGutter = ((constraints.maxWidth - 300) / 2).clamp(32.0, 38.0).toDouble();
+            final diceGutter = ((constraints.maxWidth - 300) / 2).clamp(52.0, 60.0).toDouble();
             final boardSize = (constraints.maxWidth - 20 - diceGutter * 2).clamp(240.0, 500.0).toDouble();
             return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(6, 16, 6, 28),
@@ -756,28 +756,32 @@ class _LudoScreenState extends State<LudoScreen> {
                         ),
                       ),
                             ),
-                            // Four larger dice sit at the midpoint of each outer side.
-                            // Clockwise seat mapping: green (top), yellow (right),
-                            // red (bottom), blue (left). None occupy a board cell.
+                            // Four large 3D dice are arranged in two rows:
+                            // two above the board and two below it. The side gutters
+                            // remain clear, and no die overlaps the playable grid.
                             Positioned(
-                              left: diceGutter, right: diceGutter, top: 0,
+                              left: 0, right: 0, top: 0,
                               height: diceGutter,
-                              child: Center(child: _buildCornerDice('green', diceGutter)),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  _buildCornerDice('green', diceGutter),
+                                  _buildCornerDice('yellow', diceGutter),
+                                ],
+                              ),
                             ),
                             Positioned(
-                              right: 0, top: diceGutter, bottom: diceGutter,
-                              width: diceGutter,
-                              child: Center(child: _buildCornerDice('yellow', diceGutter)),
-                            ),
-                            Positioned(
-                              left: diceGutter, right: diceGutter, bottom: 0,
+                              left: 0, right: 0, bottom: 0,
                               height: diceGutter,
-                              child: Center(child: _buildCornerDice('red', diceGutter)),
-                            ),
-                            Positioned(
-                              left: 0, top: diceGutter, bottom: diceGutter,
-                              width: diceGutter,
-                              child: Center(child: _buildCornerDice('blue', diceGutter)),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  _buildCornerDice('blue', diceGutter),
+                                  _buildCornerDice('red', diceGutter),
+                                ],
+                              ),
                             ),
                           ],
                         ),
