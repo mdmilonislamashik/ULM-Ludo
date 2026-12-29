@@ -756,7 +756,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           clipBehavior: Clip.antiAlias,
                           child: _buildLudoGrid(),
                         ),
-                      ),,
+                      ),
                             ),
                             Positioned(
                               left: 0, top: 0, width: diceGutter, height: diceGutter,
