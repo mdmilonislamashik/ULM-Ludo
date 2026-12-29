@@ -653,7 +653,7 @@ class _LudoScreenState extends State<LudoScreen> {
       await _diceAudioPlayer.stop();
       await _diceAudioPlayer.setReleaseMode(ReleaseMode.stop);
       await _diceAudioPlayer.play(
-        AssetSource('audio/ludo_dice_rattle.wav'),
+        AssetSource('audio/dice_roll.wav'),
         volume: .95,
       );
     } catch (_) {
