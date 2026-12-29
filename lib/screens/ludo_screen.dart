@@ -668,10 +668,10 @@ class _LudoScreenState extends State<LudoScreen> {
             // Use both viewport dimensions so the board grows as large as possible
             // without clipping on narrow, tall, short, or landscape displays.
             final maxBoardByWidth = min(constraints.maxWidth - 12, 548.0);
-            final maxBoardByHeight = (constraints.maxHeight - 430) / 1.40;
+            final maxBoardByHeight = (constraints.maxHeight - 470) / 1.40;
             final boardSize = min(maxBoardByWidth, maxBoardByHeight)
                 .clamp(220.0, 900.0).toDouble();
-            final diceGutter = (boardSize * .25).clamp(112.0, 138.0).toDouble();
+            final diceGutter = (boardSize * .28).clamp(155.0, 165.0).toDouble();
             return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(10, 10, 10, 44),
               child: Center(
