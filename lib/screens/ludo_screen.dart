@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../services/socket_service.dart';
+import '../services/guest_data_service.dart';
 
 class LudoScreen extends StatefulWidget {
   final String userId;
@@ -15,6 +16,7 @@ class LudoScreen extends StatefulWidget {
   final String preferredColor;
   final String boardTheme;
   final List<String>? playerColors;
+  final Map<String, dynamic>? resumeData;
 
   const LudoScreen({
     super.key,
@@ -27,6 +29,7 @@ class LudoScreen extends StatefulWidget {
     this.preferredColor = 'blue',
     this.boardTheme = 'royal',
     this.playerColors,
+    this.resumeData,
   });
 
   @override
@@ -139,6 +142,62 @@ class _LudoScreenState extends State<LudoScreen> {
     } else {
       _listenGameEvents();
     }
+    if (widget.resumeData != null) _restoreSavedGame(widget.resumeData!);
+  }
+
+  void _restoreSavedGame(Map<String, dynamic> data) {
+    try {
+      final positions = data['positions'];
+      if (positions is Map) {
+        for (final color in ['green', 'yellow', 'blue', 'red']) {
+          final values = positions[color];
+          if (values is List && values.length == 4) {
+            _gutiPositions[color] = values.map((value) => (value as num).toInt()).toList();
+          }
+        }
+      }
+      _currentTurnIndex = ((data['turnIndex'] as num?)?.toInt() ?? 0)
+          .clamp(0, widget.allPlayers.length - 1);
+      _diceValue = (data['diceValue'] as num?)?.toInt() ?? 1;
+      _hasRolledDice = data['hasRolledDice'] == true;
+      _hasVisibleDiceResult = _hasRolledDice;
+      _gameFinished = data['gameFinished'] == true;
+      final streaks = data['sixStreaks'];
+      if (streaks is Map) {
+        for (final entry in streaks.entries) {
+          final index = int.tryParse(entry.key.toString());
+          if (index != null && entry.value is num) _consecutiveSixesByTurn[index] = (entry.value as num).toInt();
+        }
+      }
+      _isMyTurn = widget.isLocalMultiplayer || _currentTurnIndex == 0;
+      myColor = _activeTurnColor;
+      _diceValuesByColor[myColor] = _diceValue;
+      _statusMessage = 'আগের গেমটি পুনরায় চালু হয়েছে।';
+    } catch (_) {
+      _statusMessage = 'সেভ করা গেমটি পুরোপুরি পুনরুদ্ধার করা যায়নি।';
+    }
+  }
+
+  Future<void> _saveLocalGame() async {
+    if (!widget.isComputerMode && !widget.isLocalMultiplayer) return;
+    await GuestDataService.saveGame({
+      'userId': widget.userId,
+      'roomCode': widget.roomCode,
+      'totalPlayers': widget.totalPlayers,
+      'allPlayers': widget.allPlayers,
+      'isComputerMode': widget.isComputerMode,
+      'isLocalMultiplayer': widget.isLocalMultiplayer,
+      'preferredColor': widget.preferredColor,
+      'boardTheme': widget.boardTheme,
+      'playerColors': colorsList,
+      'positions': _gutiPositions,
+      'turnIndex': _currentTurnIndex,
+      'diceValue': _diceValue,
+      'hasRolledDice': _hasRolledDice,
+      'gameFinished': _gameFinished,
+      'sixStreaks': _consecutiveSixesByTurn.map((key, value) => MapEntry(key.toString(), value)),
+      'savedAt': DateTime.now().toIso8601String(),
+    });
   }
 
   String get _activeLocalPlayer =>
@@ -199,6 +258,7 @@ class _LudoScreenState extends State<LudoScreen> {
           ? '${_activeLocalPlayer} এর চাল! দান চালুন। 🎲'
           : (_isMyTurn ? 'আপনার চাল! দান চালুন। 🎲' : '${_activeLocalPlayer} দান চালছে…');
     });
+    unawaited(_saveLocalGame());
     if (widget.isComputerMode && !_isMyTurn) _scheduleComputerTurn();
   }
 
@@ -289,6 +349,7 @@ class _LudoScreenState extends State<LudoScreen> {
       setState(() {
         _statusMessage = '${color.toUpperCase()} ঘুঁটি ${step - (oldPos == 0 ? 0 : oldPos)} / $diceValue ঘর এগোচ্ছে…';
       });
+      unawaited(_saveLocalGame());
     }
     if (!mounted) return;
     final wasCaptured = _checkGutiCut(color, nextPos);
@@ -319,6 +380,7 @@ class _LudoScreenState extends State<LudoScreen> {
             ? (_isMyTurn ? 'ঘুঁটি কেটেছেন! আবার আপনার চাল।' : '${_activeLocalPlayer} ঘুঁটি কেটেছে, আবার খেলছে…')
             : (_isMyTurn ? (reachedHome ? 'ঘুঁটি ঘরে পৌঁছেছে! আবার আপনার চাল।' : 'ছক্কা! আবার আপনার চাল।') : '${_activeLocalPlayer} আবার খেলছে…');
       });
+      unawaited(_saveLocalGame());
       if (widget.isComputerMode && !_isMyTurn) _scheduleComputerTurn();
     } else {
       _advanceLocalTurn();
@@ -328,7 +390,11 @@ class _LudoScreenState extends State<LudoScreen> {
   void _listenGameEvents() {
     _socketService.connectToServer(
       userId: widget.userId,
-      onRoomUpdated: (roomCode, players, totalPlayers) {},
+      onRoomUpdated: (roomCode, players, totalPlayers) {
+        if (players.isNotEmpty) {
+          unawaited(GuestDataService.addNotification('রুম $roomCode-এ খেলোয়াড় সংযুক্ত: ${players.join(', ')}'));
+        }
+      },
       onStateSnapshot: (snapshot) {
         if (!mounted) return;
         final rawPositions = snapshot['positions'];
