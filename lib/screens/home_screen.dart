@@ -256,138 +256,106 @@ class _HomeScreenState extends State<HomeScreen> {
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(Icons.auto_awesome, color: Color(0xFFFFD66B), size: 16),
-                        SizedBox(width: 7),
-                        Text('ULM LUDO  •  PREMIUM GAME LOBBY',
-                          style: TextStyle(color: Color(0xFFC9C2F7), fontSize: 10.5,
-                            letterSpacing: 1.8, fontWeight: FontWeight.w800)),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        OutlinedButton.icon(
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(13),
+                          child: Image.asset('web/icons/Icon-512.png',
+                            width: 48, height: 48, fit: BoxFit.cover),
+                        ),
+                        const SizedBox(width: 11),
+                        const Expanded(
+                          child: Text('ULM LUDO',
+                            style: TextStyle(color: Colors.white, fontSize: 25,
+                              fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+                        ),
+                        IconButton(
+                          tooltip: 'নোটিফিকেশন',
                           onPressed: _openNotifications,
-                          icon: const Icon(Icons.notifications_active_outlined, size: 18),
-                          label: Text('নোটিফিকেশন ${_notificationCount > 0 ? '($_notificationCount)' : ''}'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFD7D0FF),
-                            side: const BorderSide(color: Color(0xFF8171CC)),
+                          icon: Badge(
+                            isLabelVisible: _notificationCount > 0,
+                            label: Text('$_notificationCount'),
+                            child: const Icon(Icons.notifications_active_outlined,
+                              color: Color(0xFFD7D0FF), size: 25),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 12),
                     if (_savedGame != null) ...[
                       Container(
-                        padding: const EdgeInsets.all(13),
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
                         decoration: BoxDecoration(
                           color: const Color(0xFF1B3B3A),
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: const Color(0xFF65D8B4)),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.save_rounded, color: Color(0xFF8BFFD5)),
-                            const SizedBox(width: 10),
+                            const Icon(Icons.save_rounded, color: Color(0xFF8BFFD5), size: 21),
+                            const SizedBox(width: 8),
                             const Expanded(
                               child: Text('আগের গেম সেভ আছে',
-                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                                style: TextStyle(color: Colors.white,
+                                  fontWeight: FontWeight.w700, fontSize: 12)),
                             ),
+                            OutlinedButton(
+                              onPressed: _resumeSavedGame,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFB9FFE5),
+                                side: const BorderSide(color: Color(0xFF65D8B4)),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text('RESTORE', style: TextStyle(fontSize: 10,
+                                fontWeight: FontWeight.w900)),
+                            ),
+                            const SizedBox(width: 5),
                             FilledButton(
                               onPressed: _resumeSavedGame,
-                              child: const Text('রিস্টোর করে খেলুন'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF159B73),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text('RESUME PLAY', style: TextStyle(fontSize: 10,
+                                fontWeight: FontWeight.w900)),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                     ],
-                    const SizedBox(height: 18),
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(22, 28, 22, 26),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(30),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xFF5743A8), Color(0xFF28265D), Color(0xFF171B43)],
-                        ),
-                        border: Border.all(color: const Color(0xFF8B7BE0).withOpacity(.55)),
-                        boxShadow: const [
-                          BoxShadow(color: Color(0x665F49D6), blurRadius: 34, offset: Offset(0, 16)),
-                          BoxShadow(color: Color(0xFF080B1D), blurRadius: 0, offset: Offset(0, 7)),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 100, height: 100,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [Color(0xFFFFE7A0), Color(0xFFFFB84D), Color(0xFFD97828)],
-                              ),
-                              boxShadow: [
-                                BoxShadow(color: const Color(0xFFFFC45E).withOpacity(.4), blurRadius: 25, spreadRadius: 2),
-                                const BoxShadow(color: Color(0xFF633A25), offset: Offset(0, 7), blurRadius: 0),
-                              ],
-                            ),
-                            child: const Icon(Icons.casino_rounded, size: 58, color: Color(0xFF47245F)),
-                          ),
-                          const SizedBox(height: 20),
-                          const Text('ULM LUDO',
-                            style: TextStyle(color: Colors.white, fontSize: 33,
-                              fontWeight: FontWeight.w900, letterSpacing: 3)),
-                          const SizedBox(height: 7),
-                          const Text('PLAY • CONNECT • ENJOY',
-                            style: TextStyle(color: Color(0xFFD5D0FF), fontSize: 11,
-                              letterSpacing: 2, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 20),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 8, runSpacing: 8,
-                            children: const [
-                              _FeaturePill(icon: Icons.people_alt_rounded, label: 'বন্ধুদের সঙ্গে'),
-                              _FeaturePill(icon: Icons.flash_on_rounded, label: 'রিয়েল-টাইম'),
-                              _FeaturePill(icon: Icons.workspace_premium_rounded, label: 'প্রিমিয়াম বোর্ড'),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 25),
+                    const SizedBox(height: 4),
                     const Text('গেম লবি',
-                      style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 7),
+                      style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
                     const Text('আপনার পছন্দের মোড বেছে নিয়ে খেলা শুরু করুন।',
-                      style: TextStyle(color: Color(0xFFA9AAC8), fontSize: 12)),
-                    const SizedBox(height: 12),
+                      style: TextStyle(color: Color(0xFFA9AAC8), fontSize: 11)),
+                    const SizedBox(height: 8),
                     OutlinedButton.icon(
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const FeatureRoadmapScreen()),
                       ),
-                      icon: const Icon(Icons.dashboard_customize_rounded),
+                      icon: const Icon(Icons.dashboard_customize_rounded, size: 18),
                       label: const Text('সব গেম ফিচার ও আলাদা পেজ দেখুন'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFFD7D0FF),
                         side: const BorderSide(color: Color(0xFF8171CC)),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                       ),
                     ),
+                    const SizedBox(height: 10),
                     const SizedBox(height: 18),
                     TextField(
                       controller: _usernameController,
@@ -396,7 +364,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                       decoration: _fieldDecoration('আপনার নাম', Icons.person_outline_rounded).copyWith(counterText: ''),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 8),
                     _HomeCustomizer(selectedColor: _selectedHomeColor, selectedTheme: _selectedBoardTheme,
                       onColorChanged: (v) => setState(() => _selectedHomeColor = v),
                       onThemeChanged: (v) => setState(() => _selectedBoardTheme = v)),
@@ -418,7 +386,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Text(_playWithComputer ? 'AI প্রতিপক্ষের সঙ্গে অফলাইনে খেলুন।' : 'বন্ধু বা অন্য অনলাইন খেলোয়াড়ের সঙ্গে খেলুন।', style: const TextStyle(color: Color(0xFFB8B7D5), fontSize: 12)),
                       ]),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 9),
                     if (_playWithComputer) Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
