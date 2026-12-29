@@ -208,9 +208,9 @@ class _HomeScreenState extends State<HomeScreen> {
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 30),
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 470),
+                constraints: const BoxConstraints(maxWidth: 520),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -219,14 +219,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: const [
                         Icon(Icons.auto_awesome, color: Color(0xFFFFD66B), size: 16),
                         SizedBox(width: 7),
-                        Text('PREMIUM ONLINE EXPERIENCE',
-                          style: TextStyle(color: Color(0xFFC9C2F7), fontSize: 10,
-                            letterSpacing: 2.1, fontWeight: FontWeight.w800)),
+                        Text('ULM LUDO  •  PREMIUM GAME LOBBY',
+                          style: TextStyle(color: Color(0xFFC9C2F7), fontSize: 10.5,
+                            letterSpacing: 1.8, fontWeight: FontWeight.w800)),
                       ],
                     ),
                     const SizedBox(height: 18),
                     Container(
-                      padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
+                      padding: const EdgeInsets.fromLTRB(22, 28, 22, 26),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(30),
                         gradient: const LinearGradient(
@@ -243,7 +243,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         children: [
                           Container(
-                            width: 94, height: 94,
+                            width: 100, height: 100,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               gradient: const LinearGradient(
@@ -260,7 +260,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 20),
                           const Text('ULM LUDO',
-                            style: TextStyle(color: Colors.white, fontSize: 31,
+                            style: TextStyle(color: Colors.white, fontSize: 33,
                               fontWeight: FontWeight.w900, letterSpacing: 3)),
                           const SizedBox(height: 7),
                           const Text('PLAY • CONNECT • ENJOY',
@@ -279,11 +279,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 28),
-                    const Text('আপনার গেম সেটআপ করুন',
+                    const SizedBox(height: 25),
+                    const Text('গেম লবি',
                       style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 7),
-                    const Text('নাম লিখে নতুন রুম তৈরি করুন অথবা কোড দিয়ে যোগ দিন।',
+                    const Text('আপনার পছন্দের মোড বেছে নিয়ে খেলা শুরু করুন।',
                       style: TextStyle(color: Color(0xFFA9AAC8), fontSize: 12)),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
@@ -314,7 +314,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 14),
                     Container(
                       padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: const Color(0xFF202247), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF6658A5))),
+                      decoration: BoxDecoration(color: const Color(0xFF1B1E40), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF7868C5), width: 1.2), boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 18, offset: Offset(0, 7))]),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         const Text('আপনি কার সঙ্গে খেলবেন?', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 12),
@@ -614,19 +614,23 @@ class _ModeChoice extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 13),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF7959E8) : const Color(0xFF191B3A),
+          gradient: selected ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF987BFF), Color(0xFF6545D4)]) : null,
+          color: selected ? null : const Color(0xFF191B3A),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: selected ? const Color(0xFFD2C5FF) : const Color(0xFF45466D),
-            width: selected ? 1.5 : 1,
+            width: selected ? 1.6 : 1,
           ),
+          boxShadow: selected ? const [BoxShadow(color: Color(0x557B5BEE), blurRadius: 14, offset: Offset(0, 5))] : const [],
         ),
         child: Column(
           children: [
-            Icon(icon, color: selected ? Colors.white : const Color(0xFFB8B7D5), size: 25),
-            const SizedBox(height: 7),
+            Container(width: 42, height: 42,
+              decoration: BoxDecoration(color: Colors.white.withOpacity(selected ? .18 : .07), borderRadius: BorderRadius.circular(13)),
+              child: Icon(icon, color: selected ? Colors.white : const Color(0xFFB8B7D5), size: 23)),
+            const SizedBox(height: 8),
             Text(label, textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white, fontSize: 12,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600)),
