@@ -685,7 +685,7 @@ class _LudoScreenState extends State<LudoScreen> {
         }
         for (final lane in _homeLanes.entries) {
           if (lane.value.any((p) => p[0] == row && p[1] == col)) {
-            bg = _colorFor(lane.key).withValues(alpha: .28);
+            bg = _colorFor(lane.key).withOpacity( .28);
           }
         }
         if (row >= 6 && row <= 8 && col >= 6 && col <= 8) bg = const Color(0xFFFFF0C2);
@@ -705,7 +705,7 @@ class _LudoScreenState extends State<LudoScreen> {
           decoration: BoxDecoration(color: bg, border: Border.all(color: const Color(0xFFD5D8DE), width: .45)),
           child: Stack(alignment: Alignment.center, children: [
             if (trackIndex >= 0 && [0,13,26,39].contains(trackIndex))
-              Icon(Icons.play_arrow_rounded, size: 13, color: Colors.black.withValues(alpha: .28)),
+              Icon(Icons.play_arrow_rounded, size: 13, color: Colors.black.withOpacity( .28)),
             if (tokenWidgets.isNotEmpty) Wrap(alignment: WrapAlignment.center, children: tokenWidgets),
             if (row == 7 && col == 7) const Icon(Icons.emoji_events_rounded, color: Color(0xFFE9A400), size: 22),
           ]),
@@ -734,16 +734,16 @@ class _LudoScreenState extends State<LudoScreen> {
           ],
           stops: const [0, .22, .68, 1],
         ),
-        border: Border.all(color: Colors.white.withValues(alpha: .92), width: 1.1),
+        border: Border.all(color: Colors.white.withOpacity( .92), width: 1.1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: .42),
+            color: Colors.black.withOpacity( .42),
             blurRadius: 3,
             offset: const Offset(1.5, 2.5),
           ),
           if (enableGlow)
             BoxShadow(
-              color: const Color(0xFF6CFFD0).withValues(alpha: .9),
+              color: const Color(0xFF6CFFD0).withOpacity( .9),
               blurRadius: 11,
               spreadRadius: 2,
             ),
@@ -760,8 +760,8 @@ class _LudoScreenState extends State<LudoScreen> {
                 borderRadius: BorderRadius.circular(size),
                 gradient: LinearGradient(
                   colors: [
-                    Colors.white.withValues(alpha: .95),
-                    Colors.white.withValues(alpha: .08),
+                    Colors.white.withOpacity( .95),
+                    Colors.white.withOpacity( .08),
                   ],
                 ),
               ),
@@ -774,7 +774,7 @@ class _LudoScreenState extends State<LudoScreen> {
               height: size * .2,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.black.withValues(alpha: .09),
+                color: Colors.black.withOpacity( .09),
               ),
             ),
           ),
