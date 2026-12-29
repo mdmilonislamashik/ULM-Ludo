@@ -84,18 +84,29 @@ class _LudoScreenState extends State<LudoScreen> {
     // as well, rather than relying only on the home-screen seat preview.
     // Board mapping: blue=bottom-left, yellow=top-right,
     // green=top-left, red=bottom-right.
-    if (widget.isComputerMode && _selectedTotalPlayers == 2) {
-      // Respect an explicitly selected opponent corner from the home screen.
-      // Only fall back to the opposite corner when no seat list was supplied.
-      colorsList = widget.playerColors ??
-          [
-            widget.preferredColor,
-            oppositeCorner[widget.preferredColor] ?? 'yellow',
-          ];
-    } else {
-      colorsList = widget.playerColors ??
-          [widget.preferredColor, ...['blue', 'red', 'green', 'yellow']
-              .where((color) => color != widget.preferredColor)];
+    // Only render seats that are actually participating. The home screen
+    // supplies a four-color preview list even when the match has only 2 players;
+    // using it untrimmed made unused players' tokens appear on the board.
+    final availableColors = widget.playerColors ??
+        [
+          widget.preferredColor,
+          ...['blue', 'red', 'green', 'yellow']
+              .where((color) => color != widget.preferredColor),
+        ];
+    final activeSeatCount = widget.isComputerMode
+        ? _selectedTotalPlayers.clamp(2, 4)
+        : widget.allPlayers.length.clamp(1, 4);
+    colorsList = availableColors.take(activeSeatCount).toList();
+
+    // In a two-player computer match, keep the opposite-corner rule as a
+    // fallback only when no explicit opponent seat was supplied.
+    if (widget.isComputerMode &&
+        _selectedTotalPlayers == 2 &&
+        widget.playerColors == null) {
+      colorsList = [
+        widget.preferredColor,
+        oppositeCorner[widget.preferredColor] ?? 'yellow',
+      ];
     }
 
     // অল প্লেয়ার লিস্টে নিজের পজিশন অনুযায়ী কালার নির্ধারণ
@@ -585,9 +596,9 @@ class _LudoScreenState extends State<LudoScreen> {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final boardSize = (constraints.maxWidth - 28).clamp(280.0, 470.0).toDouble();
+            final boardSize = (constraints.maxWidth - 20).clamp(280.0, 500.0).toDouble();
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
+              padding: const EdgeInsets.fromLTRB(6, 16, 6, 28),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
@@ -655,7 +666,7 @@ class _LudoScreenState extends State<LudoScreen> {
                       ),
                       const SizedBox(height: 20),
                       Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(23),
                           gradient: const LinearGradient(
@@ -835,7 +846,8 @@ class _LudoScreenState extends State<LudoScreen> {
   Widget _buildAnimatedHomeCorner(String color, double cellSize) {
     final accent = _colorFor(color);
     final pulse = .5 + .5 * sin(_yardAnimationPhase);
-    final cornerSize = cellSize * 6;
+    // Slightly inset home pads leave more breathing room around the track.
+    final cornerSize = cellSize * 5.75;
     final isRight = color == 'yellow' || color == 'red';
     final isBottom = color == 'blue' || color == 'red';
     final icon = switch (color) {
@@ -851,8 +863,8 @@ class _LudoScreenState extends State<LudoScreen> {
       _ => Transform.scale(scale: .94 + pulse * .1, child: Icon(icon, color: Colors.white, size: cellSize * 1.25)),
     };
     return Positioned(
-      left: isRight ? cellSize * 9 : 0,
-      top: isBottom ? cellSize * 9 : 0,
+      left: isRight ? cellSize * 9.125 : cellSize * .125,
+      top: isBottom ? cellSize * 9.125 : cellSize * .125,
       width: cornerSize,
       height: cornerSize,
       child: IgnorePointer(
@@ -895,7 +907,7 @@ class _LudoScreenState extends State<LudoScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final cellSize = constraints.maxWidth / 15;
-        final tokenSize = (cellSize * .70).clamp(12.0, 24.0);
+        final tokenSize = (cellSize * .84).clamp(14.0, 30.0);
         final visibleTokens = <Widget>[];
 
         // Render every assigned seat. In a two-player match the second
