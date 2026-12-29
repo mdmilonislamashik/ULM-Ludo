@@ -69,6 +69,7 @@ class _LudoScreenState extends State<LudoScreen> {
   bool _gameFinished = false;
   bool _isSubmittingMove = false;
   final Set<String> _animatingTokens = <String>{};
+  String? _celebratingTokenKey;
   final Map<String, Offset> _visualTokenCells = <String, Offset>{};
   Timer? _yardAnimationTimer;
   double _yardAnimationPhase = 0;
@@ -291,6 +292,8 @@ class _LudoScreenState extends State<LudoScreen> {
     HapticFeedback.lightImpact();
     if (wasCaptured) HapticFeedback.mediumImpact();
 
+    final reachedHome = nextPos == maxPosition;
+    if (reachedHome) await _celebrateTokenHome(color, index);
     if (_gutiPositions[color]!.every((position) => position == maxPosition)) {
       setState(() {
         _gameFinished = true;
@@ -300,14 +303,14 @@ class _LudoScreenState extends State<LudoScreen> {
       });
       return;
     }
-    if (diceValue == 6 || wasCaptured) {
+    if (diceValue == 6 || wasCaptured || reachedHome) {
       setState(() {
         _hasRolledDice = false;
         _isMyTurn = widget.isLocalMultiplayer || _currentTurnIndex == 0;
         myColor = _activeTurnColor;
         _statusMessage = wasCaptured
             ? (_isMyTurn ? 'ঘুঁটি কেটেছেন! আবার আপনার চাল।' : '${_activeLocalPlayer} ঘুঁটি কেটেছে, আবার খেলছে…')
-            : (_isMyTurn ? 'ছক্কা! আবার আপনার চাল।' : '${_activeLocalPlayer} আবার খেলছে…');
+            : (_isMyTurn ? (reachedHome ? 'ঘুঁটি ঘরে পৌঁছেছে! আবার আপনার চাল।' : 'ছক্কা! আবার আপনার চাল।') : '${_activeLocalPlayer} আবার খেলছে…');
       });
       if (widget.isComputerMode && !_isMyTurn) _scheduleComputerTurn();
     } else {
@@ -450,6 +453,21 @@ class _LudoScreenState extends State<LudoScreen> {
     );
   }
 
+  Future<void> _celebrateTokenHome(String color, int index) async {
+    if (!mounted) return;
+    final tokenKey = '$color-$index';
+    setState(() {
+      _celebratingTokenKey = tokenKey;
+      _statusMessage = '🏠 ঘুঁটি ঘরে পৌঁছেছে! আবার চাল পাবেন।';
+    });
+    HapticFeedback.mediumImpact();
+    await Future.delayed(const Duration(milliseconds: 950));
+    if (!mounted) return;
+    setState(() {
+      if (_celebratingTokenKey == tokenKey) _celebratingTokenKey = null;
+    });
+  }
+
   Future<void> _animateOnlineTokenMove(String color, int index, int target) async {
     if (!mounted || !_gutiPositions.containsKey(color) || index < 0 || index > 3) return;
     final tokenKey = '$color-$index';
@@ -470,6 +488,9 @@ class _LudoScreenState extends State<LudoScreen> {
     } finally {
       _animatingTokens.remove(tokenKey);
       _visualTokenCells.remove(tokenKey);
+    }
+    if (target == maxPosition && start < maxPosition) {
+      await _celebrateTokenHome(color, index);
     }
   }
 
@@ -1275,13 +1296,13 @@ class _LudoScreenState extends State<LudoScreen> {
                   onTap: () => _onGutiTap(color, i),
                   child: Center(
                     child: AnimatedScale(
-                      scale: canTap ? 1.12 : 1.0,
+                      scale: _celebratingTokenKey == '$color-$i' ? 1.42 : (canTap ? 1.12 : 1.0),
                       duration: const Duration(milliseconds: 180),
                       curve: Curves.easeOutBack,
                       child: _build3DGuti(
                         _colorFor(color),
                         size: tokenSize,
-                        enableGlow: canTap,
+                        enableGlow: canTap || _celebratingTokenKey == '$color-$i',
                       ),
                     ),
                   ),
