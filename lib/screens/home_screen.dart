@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../services/guest_data_service.dart';
+import 'notification_center_screen.dart';
 import '../services/socket_service.dart';
 import 'ludo_screen.dart';
 import 'feature_pages_screen.dart';
@@ -37,6 +39,54 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isConnecting = false;
   bool _hasNavigated = false;
   Timer? _connectionTimeout;
+  Map<String, dynamic>? _savedGame;
+  int _notificationCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGuestData();
+  }
+
+  Future<void> _loadGuestData() async {
+    final saved = await GuestDataService.loadGame();
+    final notifications = await GuestDataService.loadNotifications();
+    if (!mounted) return;
+    setState(() {
+      _savedGame = saved;
+      _notificationCount = notifications.length;
+    });
+  }
+
+  void _openNotifications() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => const NotificationCenterScreen(),
+    )).then((_) => _loadGuestData());
+  }
+
+  void _resumeSavedGame() {
+    final data = _savedGame;
+    if (data == null) return;
+    final players = (data['allPlayers'] as List?)?.map((e) => e.toString()).toList() ?? <String>[];
+    if (players.isEmpty) {
+      _showMessage('সেভ করা গেমের খেলোয়াড়ের তথ্য পাওয়া যায়নি।');
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => LudoScreen(
+        userId: data['userId']?.toString() ?? players.first,
+        roomCode: data['roomCode']?.toString() ?? 'OFFLINE',
+        totalPlayers: (data['totalPlayers'] as num?)?.toInt() ?? players.length,
+        allPlayers: players,
+        isComputerMode: data['isComputerMode'] == true,
+        isLocalMultiplayer: data['isLocalMultiplayer'] == true,
+        preferredColor: data['preferredColor']?.toString() ?? 'blue',
+        boardTheme: data['boardTheme']?.toString() ?? 'royal',
+        playerColors: (data['playerColors'] as List?)?.map((e) => e.toString()).toList(),
+        resumeData: data,
+      ),
+    )).then((_) => _loadGuestData());
+  }
 
   void _showMessage(String message) {
     if (!mounted) return;
@@ -224,6 +274,47 @@ class _HomeScreenState extends State<HomeScreen> {
                             letterSpacing: 1.8, fontWeight: FontWeight.w800)),
                       ],
                     ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _openNotifications,
+                          icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                          label: Text('নোটিফিকেশন ${_notificationCount > 0 ? '($_notificationCount)' : ''}'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFD7D0FF),
+                            side: const BorderSide(color: Color(0xFF8171CC)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    if (_savedGame != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1B3B3A),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFF65D8B4)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.save_rounded, color: Color(0xFF8BFFD5)),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Text('আগের গেম সেভ আছে',
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                            ),
+                            FilledButton(
+                              onPressed: _resumeSavedGame,
+                              child: const Text('চালিয়ে যান'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     const SizedBox(height: 18),
                     Container(
                       padding: const EdgeInsets.fromLTRB(22, 28, 22, 26),
