@@ -52,6 +52,10 @@ class _LudoScreenState extends State<LudoScreen> {
   int _diceValue = 1;
   bool _isMyTurn = false;
   bool _isRolling = false;
+  String? _rollingDiceColor;
+  final Map<String, int> _diceValuesByColor = {
+    'green': 1, 'yellow': 1, 'blue': 1, 'red': 1,
+  };
   double _diceRollProgress = 0;
   bool _hasVisibleDiceResult = false;
   bool _hasRolledDice = false;
@@ -146,7 +150,7 @@ class _LudoScreenState extends State<LudoScreen> {
     final sixStreak = _consecutiveSixesByTurn[_currentTurnIndex] ?? 0;
     if (value == 6 && sixStreak >= 2) {
       _consecutiveSixesByTurn[_currentTurnIndex] = 0;
-      _animateDice(value, () {
+      _animateDice(_activeTurnColor, value, () {
         if (!mounted) return;
         setState(() => _statusMessage = 'পরপর তিনবার ছক্কা! এই পালাটি বাতিল।');
         _aiTimer = Timer(const Duration(milliseconds: 700), _advanceLocalTurn);
@@ -154,7 +158,7 @@ class _LudoScreenState extends State<LudoScreen> {
       return;
     }
     _consecutiveSixesByTurn[_currentTurnIndex] = value == 6 ? sixStreak + 1 : 0;
-    _animateDice(value, () {
+    _animateDice(_activeTurnColor, value, () {
       if (!mounted) return;
       setState(() {
         _hasRolledDice = true;
@@ -183,6 +187,7 @@ class _LudoScreenState extends State<LudoScreen> {
       myColor = _activeTurnColor;
       _hasRolledDice = false;
       _isRolling = false;
+      _rollingDiceColor = null;
       _hasVisibleDiceResult = false;
       _statusMessage = widget.isLocalMultiplayer
           ? '${_activeLocalPlayer} এর চাল! দান চালুন। 🎲'
@@ -203,7 +208,7 @@ class _LudoScreenState extends State<LudoScreen> {
     final sixStreak = _consecutiveSixesByTurn[_currentTurnIndex] ?? 0;
     if (value == 6 && sixStreak >= 2) {
       _consecutiveSixesByTurn[_currentTurnIndex] = 0;
-      _animateDice(value, () {
+      _animateDice(color, value, () {
         if (!mounted) return;
         setState(() => _statusMessage = 'পরপর তিনবার ছক্কা! কম্পিউটারের পালা বাতিল।');
         _aiTimer = Timer(const Duration(milliseconds: 650), _advanceLocalTurn);
@@ -211,7 +216,7 @@ class _LudoScreenState extends State<LudoScreen> {
       return;
     }
     _consecutiveSixesByTurn[_currentTurnIndex] = value == 6 ? sixStreak + 1 : 0;
-    _animateDice(value, () {
+    _animateDice(color, value, () {
       if (!mounted) return;
       setState(() {
         _hasRolledDice = true;
@@ -361,7 +366,11 @@ class _LudoScreenState extends State<LudoScreen> {
           if (turnIndex >= 0) _currentTurnIndex = turnIndex;
           _isMyTurn = activePlayer == widget.userId;
           _hasRolledDice = pendingDice != null && _isMyTurn;
-          if (pendingDice is num) _diceValue = pendingDice.toInt();
+          if (pendingDice is num) {
+            _diceValue = pendingDice.toInt();
+            _diceValuesByColor[_activeTurnColor] = _diceValue;
+            _hasVisibleDiceResult = true;
+          }
           _gameFinished = snapshot['status'] == 'finished';
           _isSubmittingMove = false;
           if (_gameFinished) {
@@ -378,6 +387,7 @@ class _LudoScreenState extends State<LudoScreen> {
         _isAwaitingDiceResult = false;
         setState(() {
           _isRolling = false;
+          _rollingDiceColor = null;
           _hasVisibleDiceResult = false;
           _isMyTurn = isMyTurn;
           _hasRolledDice = false;
@@ -387,9 +397,10 @@ class _LudoScreenState extends State<LudoScreen> {
         });
       },
       onPlayerMoved: (color, gutiIndex, newPosition, diceValue) {
-        _animateDice(diceValue, () {
-          _animateOnlineTokenMove(color, gutiIndex, newPosition);
-        });
+        // Dice animation is driven only by onDiceRolled. A move event must
+        // animate the pawn only; replaying the die here made every client
+        // roll again when any player moved.
+        _animateOnlineTokenMove(color, gutiIndex, newPosition);
       },
       onGameStatus: (status) {
         if (_isAwaitingDiceResult) {
@@ -402,13 +413,14 @@ class _LudoScreenState extends State<LudoScreen> {
         if (!mounted) return;
         setState(() {
           _isRolling = false;
+          _rollingDiceColor = null;
           _isSubmittingMove = false;
           _statusMessage = status;        });      },
       onDiceRolled: (playerId, diceValue) {
         _diceResponseTimer?.cancel();
         _diceResponseTimer = null;
         _isAwaitingDiceResult = false;
-        _animateDice(diceValue, () {
+        _animateDice(_activeTurnColor, diceValue, () {
           if (!mounted) return;
           if (playerId == widget.userId) {
             setState(() {
@@ -510,11 +522,12 @@ class _LudoScreenState extends State<LudoScreen> {
     return wasCaptured;
   }
 
-  void _animateDice(int finalValue, VoidCallback onComplete) {
+  void _animateDice(String color, int finalValue, VoidCallback onComplete) {
     _diceTimer?.cancel();
     if (!mounted) return;
     setState(() {
       _isRolling = true;
+      _rollingDiceColor = color;
       _diceRollProgress = 0;
       _hasVisibleDiceResult = false;
     });
@@ -527,6 +540,7 @@ class _LudoScreenState extends State<LudoScreen> {
       counter++;
       setState(() {
         _diceValue = Random().nextInt(6) + 1;
+        _diceValuesByColor[color] = _diceValue;
         _diceRollProgress = (counter / 20).clamp(0.0, 1.0);
       });
       if (counter >= 20) {
@@ -535,6 +549,7 @@ class _LudoScreenState extends State<LudoScreen> {
         if (!mounted) return;
         setState(() {
           _diceValue = finalValue;
+          _diceValuesByColor[color] = finalValue;
           _diceRollProgress = 1;
           _isRolling = false;
           _hasVisibleDiceResult = true;
@@ -554,6 +569,7 @@ class _LudoScreenState extends State<LudoScreen> {
     setState(() {
       _isAwaitingDiceResult = true;
       _isRolling = true;
+      _rollingDiceColor = _activeTurnColor;
       _diceRollProgress = 0;
       _hasVisibleDiceResult = false;
       _statusMessage = 'দান ঘুরছে… সার্ভারের ফলাফলের অপেক্ষা করুন।';
@@ -568,6 +584,7 @@ class _LudoScreenState extends State<LudoScreen> {
       }
       setState(() {
         _diceValue = Random().nextInt(6) + 1;
+        _diceValuesByColor[_rollingDiceColor ?? _activeTurnColor] = _diceValue;
         _diceRollProgress = (_diceRollProgress + .13) % 1.0;
       });
     });
@@ -581,6 +598,7 @@ class _LudoScreenState extends State<LudoScreen> {
       setState(() {
         _isAwaitingDiceResult = false;
         _isRolling = false;
+        _rollingDiceColor = null;
         _statusMessage = 'সার্ভার থেকে দান পাওয়া যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।';
       });
     });
@@ -969,7 +987,7 @@ class _LudoScreenState extends State<LudoScreen> {
 
   Widget _buildCornerDice(String color, double cellSize) {
     final isCurrentPlayer = colorsList.contains(color) && color == _activeTurnColor;
-    final isThisDiceRolling = isCurrentPlayer && _isRolling;
+    final isThisDiceRolling = _isRolling && _rollingDiceColor == color;
     final isEnabled = isCurrentPlayer &&
         _isMyTurn &&
         !_isRolling &&
@@ -977,9 +995,9 @@ class _LudoScreenState extends State<LudoScreen> {
         !_isAwaitingDiceResult &&
         !_gameFinished;
     final accent = _colorFor(color);
-    final size = cellSize * .46;
+    final size = max(24.0, cellSize * .78);
     final progress = isThisDiceRolling ? _diceRollProgress : 0.0;
-    final shownValue = isCurrentPlayer ? _diceValue : 1;
+    final shownValue = _diceValuesByColor[color] ?? 1;
 
     Widget face(int value, {double shade = 0}) {
       const pipLayout = <int, List<Offset>>{
@@ -1125,8 +1143,8 @@ class _LudoScreenState extends State<LudoScreen> {
           ),
           const SizedBox(height: 3),
           SizedBox(
-            width: 76,
-            height: 20,
+            width: 84,
+            height: 27,
             child: ElevatedButton(
               onPressed: isEnabled ? _handleDiceRoll : null,
               style: ElevatedButton.styleFrom(
@@ -1152,7 +1170,7 @@ class _LudoScreenState extends State<LudoScreen> {
                     ? 'ROLLING'
                     : (isEnabled ? 'ROLL' : (isCurrentPlayer && _hasRolledDice ? 'DONE' : 'WAIT')),
                 style: const TextStyle(
-                  fontSize: 9,
+                  fontSize: 11,
                   fontWeight: FontWeight.w900,
                   letterSpacing: .8,
                 ),
@@ -1161,7 +1179,7 @@ class _LudoScreenState extends State<LudoScreen> {
           ),
           const SizedBox(height: 2),
           Container(
-            constraints: const BoxConstraints(minWidth: 76, minHeight: 18),
+            constraints: const BoxConstraints(minWidth: 84, minHeight: 24),
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
@@ -1178,13 +1196,13 @@ class _LudoScreenState extends State<LudoScreen> {
               isCurrentPlayer
                   ? (isThisDiceRolling
                       ? 'ঘুরছে...'
-                      : (_hasVisibleDiceResult ? 'ফলাফল: $shownValue' : 'আপনার ডাইস'))
+                      : (_hasVisibleDiceResult ? 'দান: $shownValue' : 'আপনার ডাইস'))
                   : 'অপেক্ষা করুন',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: isCurrentPlayer ? const Color(0xFF9CFFD7) : Colors.white60,
-                fontSize: 10.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w900,
               ),
             ),
