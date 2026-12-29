@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../services/guest_data_service.dart';
 import 'notification_center_screen.dart';
 import '../services/socket_service.dart';
@@ -37,7 +38,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isConnecting = false;
   bool _hasNavigated = false;
   Timer? _connectionTimeout;
-  Map<String, dynamic>? _savedGame;
   int _notificationCount = 0;
 
   @override
@@ -47,11 +47,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadGuestData() async {
-    final saved = await GuestDataService.loadGame();
     final notifications = await GuestDataService.loadNotifications();
     if (!mounted) return;
     setState(() {
-      _savedGame = saved;
       _notificationCount = notifications.length;
     });
   }
@@ -59,30 +57,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openNotifications() {
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => const NotificationCenterScreen(),
-    )).then((_) => _loadGuestData());
-  }
-
-  void _resumeSavedGame() {
-    final data = _savedGame;
-    if (data == null) return;
-    final players = (data['allPlayers'] as List?)?.map((e) => e.toString()).toList() ?? <String>[];
-    if (players.isEmpty) {
-      _showMessage('সেভ করা গেমের খেলোয়াড়ের তথ্য পাওয়া যায়নি।');
-      return;
-    }
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => LudoScreen(
-        userId: data['userId']?.toString() ?? players.first,
-        roomCode: data['roomCode']?.toString() ?? 'OFFLINE',
-        totalPlayers: (data['totalPlayers'] as num?)?.toInt() ?? players.length,
-        allPlayers: players,
-        isComputerMode: data['isComputerMode'] == true,
-        isLocalMultiplayer: data['isLocalMultiplayer'] == true,
-        preferredColor: data['preferredColor']?.toString() ?? 'blue',
-        boardTheme: data['boardTheme']?.toString() ?? 'royal',
-        playerColors: (data['playerColors'] as List?)?.map((e) => e.toString()).toList(),
-        resumeData: data,
-      ),
     )).then((_) => _loadGuestData());
   }
 
@@ -266,8 +240,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(13),
-                          child: Image.asset('web/icons/Icon-512.png',
-                            width: 48, height: 48, fit: BoxFit.cover),
+                          child: SvgPicture.asset('assets/images/ulm_ludo_online_logo.svg',
+                            width: 54, height: 54, fit: BoxFit.contain),
                         ),
                         const SizedBox(width: 11),
                         const Expanded(
@@ -288,73 +262,41 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    if (_savedGame != null) ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1B3B3A),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFF65D8B4)),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text('গেম লবি',
+                            style: TextStyle(color: Colors.white, fontSize: 18,
+                              fontWeight: FontWeight.w800)),
                         ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.save_rounded, color: Color(0xFF8BFFD5), size: 21),
-                            const SizedBox(width: 8),
-                            const Expanded(
-                              child: Text('আগের গেম সেভ আছে',
-                                style: TextStyle(color: Colors.white,
-                                  fontWeight: FontWeight.w700, fontSize: 12)),
-                            ),
-                            OutlinedButton(
-                              onPressed: _resumeSavedGame,
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFFB9FFE5),
-                                side: const BorderSide(color: Color(0xFF65D8B4)),
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: const Text('RESTORE', style: TextStyle(fontSize: 10,
-                                fontWeight: FontWeight.w900)),
-                            ),
-                            const SizedBox(width: 5),
-                            FilledButton(
-                              onPressed: _resumeSavedGame,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF159B73),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: const Text('RESUME PLAY', style: TextStyle(fontSize: 10,
-                                fontWeight: FontWeight.w900)),
-                            ),
+                        PopupMenuButton<String>(
+                          tooltip: 'মেনু খুলুন',
+                          color: const Color(0xFF24264D),
+                          icon: const Icon(Icons.menu_rounded,
+                            color: Color(0xFFD7D0FF), size: 29),
+                          onSelected: (value) {
+                            if (value == 'features') {
+                              Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => const FeatureRoadmapScreen()));
+                            } else if (value == 'notifications') {
+                              _openNotifications();
+                            }
+                          },
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(value: 'features',
+                              child: ListTile(dense: true, leading: Icon(Icons.dashboard_customize_rounded, color: Color(0xFFD7D0FF)),
+                                title: Text('গেম ফিচার', style: TextStyle(color: Colors.white)))),
+                            PopupMenuItem(value: 'notifications',
+                              child: ListTile(dense: true, leading: Icon(Icons.notifications_active_outlined, color: Color(0xFFD7D0FF)),
+                                title: Text('নোটিফিকেশন', style: TextStyle(color: Colors.white)))),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    const SizedBox(height: 4),
-                    const Text('গেম লবি',
-                      style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                      ],
+                    ),
                     const SizedBox(height: 4),
                     const Text('আপনার পছন্দের মোড বেছে নিয়ে খেলা শুরু করুন।',
                       style: TextStyle(color: Color(0xFFA9AAC8), fontSize: 11)),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const FeatureRoadmapScreen()),
-                      ),
-                      icon: const Icon(Icons.dashboard_customize_rounded, size: 18),
-                      label: const Text('সব গেম ফিচার ও আলাদা পেজ দেখুন'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFD7D0FF),
-                        side: const BorderSide(color: Color(0xFF8171CC)),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-                      ),
-                    ),
                     const SizedBox(height: 10),
                     const SizedBox(height: 18),
                     TextField(
