@@ -213,6 +213,17 @@ class _LudoScreenState extends State<LudoScreen> {
         final activePlayer = snapshot['activePlayer']?.toString() ?? '';
         final turnIndex = players.indexWhere((player) => player['id']?.toString() == activePlayer);
         final pendingDice = snapshot['pendingDice'];
+        var wasCaptured = false;
+        for (final color in colorsList) {
+          final values = rawPositions[color];
+          if (values is List && values.length == 4) {
+            for (var i = 0; i < 4; i++) {
+              final previous = _gutiPositions[color]![i];
+              final next = (values[i] as num).toInt();
+              if (previous > 0 && next == 0) wasCaptured = true;
+            }
+          }
+        }
         setState(() {
           for (final color in colorsList) {
             final values = rawPositions[color];
@@ -230,6 +241,7 @@ class _LudoScreenState extends State<LudoScreen> {
             _statusMessage = '🏆 ${snapshot['winner'] ?? 'খেলোয়াড়'} গেম জিতেছেন!';
           }
         });
+        if (wasCaptured) HapticFeedback.mediumImpact();
       },
       onTurnUpdate: (isMyTurn, activePlayer) {
         _diceTimer?.cancel();
@@ -391,6 +403,7 @@ class _LudoScreenState extends State<LudoScreen> {
   void _onGutiTap(String color, int gutiIndex) {
     if (!_isMyTurn || !_hasRolledDice || _isSubmittingMove || color != myColor) return;
     if (!_isGutiMovable(color, gutiIndex, _diceValue)) return;
+    HapticFeedback.selectionClick();
 
     if (widget.isComputerMode) {
       _completeLocalMove(color, gutiIndex, _diceValue);
