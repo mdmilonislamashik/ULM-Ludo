@@ -94,8 +94,8 @@ class _LudoScreenState extends State<LudoScreen> {
               .where((color) => color != widget.preferredColor),
         ];
     final activeSeatCount = widget.isComputerMode
-        ? _selectedTotalPlayers.clamp(2, 4)
-        : widget.allPlayers.length.clamp(1, 4);
+        ? _selectedTotalPlayers.clamp(2, 4).toInt()
+        : widget.allPlayers.length.clamp(1, 4).toInt();
     colorsList = availableColors.take(activeSeatCount).toList();
 
     // In a two-player computer match, keep the opposite-corner rule as a
