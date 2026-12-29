@@ -865,7 +865,17 @@ class _LudoScreenState extends State<LudoScreen> {
                             style: TextStyle(color: Colors.white, fontSize: 15,
                               fontWeight: FontWeight.w900, letterSpacing: 1.5)),
                           const Spacer(),
-                          const SizedBox(width: 48),
+                          IconButton(
+                            tooltip: 'গেম সেভ করুন',
+                            onPressed: () async {
+                              await _saveLocalGame();
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('গেমটি এই ডিভাইসে সেভ হয়েছে।')),
+                              );
+                            },
+                            icon: const Icon(Icons.save_rounded, color: Color(0xFFFFD77A)),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 7),
