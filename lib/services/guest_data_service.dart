@@ -42,6 +42,20 @@ class GuestDataService {
   static Future<void> addNotification(String message) async {
     final prefs = await SharedPreferences.getInstance();
     final items = prefs.getStringList(_notificationsKey) ?? <String>[];
+    // Socket room snapshots can repeat; suppress identical notices within 30 seconds.
+    if (items.isNotEmpty) {
+      try {
+        final latest = jsonDecode(items.first);
+        final latestTime = DateTime.tryParse(latest['time']?.toString() ?? '');
+        if (latest['message'] == message &&
+            latestTime != null &&
+            DateTime.now().difference(latestTime).inSeconds.abs() < 30) {
+          return;
+        }
+      } catch (_) {
+        // Ignore a malformed previous item and continue storing the new notice.
+      }
+    }
     items.insert(0, jsonEncode({
       'message': message,
       'time': DateTime.now().toIso8601String(),
