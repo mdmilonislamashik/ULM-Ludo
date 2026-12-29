@@ -343,8 +343,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           const Row(children: [
                             Icon(Icons.smart_toy_rounded, color: Color(0xFFFFD77A)),
                             SizedBox(width: 9),
-                            Text('কম্পিউটারের সঙ্গে খেলুন',
-                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                            Expanded(child: Text('কম্পিউটারের সঙ্গে খেলুন',
+                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
                           ]),
                           const SizedBox(height: 7),
                           const Text('আপনি একজন খেলোয়াড়, বাকি ১–৩ জন AI প্রতিপক্ষ।',
@@ -412,8 +412,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           const Row(children: [
                             Icon(Icons.groups_rounded, color: Color(0xFF8CFFD0)),
                             SizedBox(width: 9),
-                            Text('একই ফোনে অফলাইন মাল্টিপ্লেয়ার',
-                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                            Expanded(child: Text('একই ফোনে অফলাইন মাল্টিপ্লেয়ার',
+                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
                           ]),
                           const SizedBox(height: 7),
                           const Text('২–৪ জন মানুষ একই ডিভাইসে পালাক্রমে খেলবেন। ইন্টারনেট লাগবে না।',
@@ -659,7 +659,7 @@ class _HomeCustomizer extends StatelessWidget {
         boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0,7))]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Row(children: [Icon(Icons.palette_rounded, color: Color(0xFFFFD77A)), SizedBox(width:9),
-          Text('আপনার ঘর ও বোর্ড সাজান', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize:16))]),
+          Expanded(child: Text('আপনার ঘর ও বোর্ড সাজান', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize:16)))]),
         const SizedBox(height:6),
         const Text('কোন রঙের ঘর এবং কোন ছবির থিম ব্যবহার করবেন বেছে নিন।',
           style: TextStyle(color: Color(0xFFB8B7D5), fontSize:12)),
