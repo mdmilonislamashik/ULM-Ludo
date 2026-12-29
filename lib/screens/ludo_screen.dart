@@ -651,23 +651,45 @@ class _LudoScreenState extends State<LudoScreen> {
   Future<void> _playDiceRollSound() async {
     try {
       await _diceAudioPlayer.stop();
-      await _diceAudioPlayer.play(AssetSource('audio/dice_roll.wav'), volume: .82);
+      await _diceAudioPlayer.setReleaseMode(ReleaseMode.stop);
+      await _diceAudioPlayer.play(
+        AssetSource('audio/ludo_dice_rattle.wav'),
+        volume: .95,
+      );
     } catch (_) {
-      // Sound must never interrupt a match if the device blocks audio playback.
+      // Audio is optional and must never interrupt gameplay.
     }
   }
 
+  // Each square gets its own short-lived player. Do not stop/restart a shared
+  // player here: rapid animation steps would cut off earlier sounds entirely.
   Future<void> _playMoveStepSound() async {
+    AudioPlayer? stepPlayer;
     try {
-      await _moveAudioPlayer.stop();
-      await _moveAudioPlayer.play(AssetSource('audio/token_step.wav'), volume: .62);
-    } catch (_) {}
+      stepPlayer = AudioPlayer();
+      await stepPlayer.setReleaseMode(ReleaseMode.stop);
+      await stepPlayer.play(
+        AssetSource('audio/token_step.wav'),
+        volume: .9,
+      );
+      await stepPlayer.onPlayerComplete.first.timeout(
+        const Duration(milliseconds: 500),
+        onTimeout: () {},
+      );
+    } catch (_) {
+      // Continue the move even when sound playback is unavailable.
+    } finally {
+      if (stepPlayer != null) {
+        await stepPlayer.dispose();
+      }
+    }
   }
 
   Future<void> _playEventSound(String asset) async {
     try {
       await _eventAudioPlayer.stop();
-      await _eventAudioPlayer.play(AssetSource(asset), volume: .78);
+      await _eventAudioPlayer.setReleaseMode(ReleaseMode.stop);
+      await _eventAudioPlayer.play(AssetSource(asset), volume: .9);
     } catch (_) {}
   }
 
