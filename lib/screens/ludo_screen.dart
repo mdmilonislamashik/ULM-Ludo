@@ -56,6 +56,7 @@ class _LudoScreenState extends State<LudoScreen> {
   final Set<String> _animatingTokens = <String>{};
   Timer? _yardAnimationTimer;
   double _yardAnimationPhase = 0;
+  // Per-player streak: the third consecutive six forfeits the current turn.
   final Map<int, int> _consecutiveSixesByTurn = {};
 
   @override
