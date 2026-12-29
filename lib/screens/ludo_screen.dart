@@ -56,6 +56,8 @@ class _LudoScreenState extends State<LudoScreen> {
   final Set<String> _animatingTokens = <String>{};
   Timer? _yardAnimationTimer;
   double _yardAnimationPhase = 0;
+  // Per-player streak: the third consecutive six forfeits the current turn.
+  final Map<int, int> _consecutiveSixesByTurn = {};
 
   @override
   void initState() {
@@ -89,6 +91,17 @@ class _LudoScreenState extends State<LudoScreen> {
   void _rollLocalDice() {
     if (_gameFinished || !_isMyTurn || _isRolling || _hasRolledDice) return;
     final value = Random().nextInt(6) + 1;
+    final sixStreak = _consecutiveSixesByTurn[_currentTurnIndex] ?? 0;
+    if (value == 6 && sixStreak >= 2) {
+      _consecutiveSixesByTurn[_currentTurnIndex] = 0;
+      _animateDice(value, () {
+        if (!mounted) return;
+        setState(() => _statusMessage = 'পরপর তিনবার ছক্কা! এই পালাটি বাতিল।');
+        _aiTimer = Timer(const Duration(milliseconds: 700), _advanceLocalTurn);
+      });
+      return;
+    }
+    _consecutiveSixesByTurn[_currentTurnIndex] = value == 6 ? sixStreak + 1 : 0;
     _animateDice(value, () {
       if (!mounted) return;
       setState(() {
@@ -98,7 +111,14 @@ class _LudoScreenState extends State<LudoScreen> {
             : 'এই দানে কোনো ঘুঁটি চালানো যাবে না।';
       });
       if (!_hasAnyMove(myColor, value)) {
-        _aiTimer = Timer(const Duration(milliseconds: 700), _advanceLocalTurn);
+        if (value == 6) {
+          setState(() {
+            _hasRolledDice = false;
+            _statusMessage = 'ছক্কা উঠেছে! চাল না থাকলেও আবার দান পাবেন।';
+          });
+        } else {
+          _aiTimer = Timer(const Duration(milliseconds: 700), _advanceLocalTurn);
+        }
       }
     });
   }
@@ -126,6 +146,17 @@ class _LudoScreenState extends State<LudoScreen> {
     if (!mounted || !widget.isComputerMode || _isMyTurn || _gameFinished) return;
     final color = colorsList[_currentTurnIndex];
     final value = Random().nextInt(6) + 1;
+    final sixStreak = _consecutiveSixesByTurn[_currentTurnIndex] ?? 0;
+    if (value == 6 && sixStreak >= 2) {
+      _consecutiveSixesByTurn[_currentTurnIndex] = 0;
+      _animateDice(value, () {
+        if (!mounted) return;
+        setState(() => _statusMessage = 'পরপর তিনবার ছক্কা! কম্পিউটারের পালা বাতিল।');
+        _aiTimer = Timer(const Duration(milliseconds: 650), _advanceLocalTurn);
+      });
+      return;
+    }
+    _consecutiveSixesByTurn[_currentTurnIndex] = value == 6 ? sixStreak + 1 : 0;
     _animateDice(value, () {
       if (!mounted) return;
       setState(() {
@@ -137,7 +168,15 @@ class _LudoScreenState extends State<LudoScreen> {
           if (_isGutiMovable(color, i, value)) i,
       ];
       if (candidates.isEmpty) {
-        _aiTimer = Timer(const Duration(milliseconds: 650), _advanceLocalTurn);
+        if (value == 6) {
+          setState(() {
+            _hasRolledDice = false;
+            _statusMessage = '${_activeLocalPlayer} ছক্কা পেয়েছে, আবার দান পাচ্ছে…';
+          });
+          _scheduleComputerTurn();
+        } else {
+          _aiTimer = Timer(const Duration(milliseconds: 650), _advanceLocalTurn);
+        }
         return;
       }
 
@@ -200,11 +239,13 @@ class _LudoScreenState extends State<LudoScreen> {
       });
       return;
     }
-    if (diceValue == 6) {
+    if (diceValue == 6 || wasCaptured) {
       setState(() {
         _hasRolledDice = false;
         _isMyTurn = _currentTurnIndex == 0;
-        _statusMessage = _isMyTurn ? 'ছক্কা! আবার আপনার চাল।' : '${_activeLocalPlayer} আবার খেলছে…';
+        _statusMessage = wasCaptured
+            ? (_isMyTurn ? 'ঘুঁটি কেটেছেন! আবার আপনার চাল।' : '${_activeLocalPlayer} ঘুঁটি কেটেছে, আবার খেলছে…')
+            : (_isMyTurn ? 'ছক্কা! আবার আপনার চাল।' : '${_activeLocalPlayer} আবার খেলছে…');
       });
       if (!_isMyTurn) _scheduleComputerTurn();
     } else {
@@ -746,71 +787,60 @@ class _LudoScreenState extends State<LudoScreen> {
       'blue' => Icons.water_drop_rounded,
       _ => Icons.local_fire_department_rounded,
     };
-    Widget animatedEmblem = switch (color) {
+    final Widget emblem = switch (color) {
       'green' => Transform.scale(
-          scale: .88 + pulse * .2,
-          child: Icon(icon, color: Colors.white.withOpacity(.65 + pulse * .3), size: cellSize * .78)),
+          scale: .94 + pulse * .1,
+          child: Icon(icon, color: Colors.white.withOpacity(.82 + pulse * .16), size: cellSize * 1.18)),
       'yellow' => Transform.rotate(
-          angle: _yardAnimationPhase * .55,
-          child: Icon(icon, color: Colors.white.withOpacity(.7 + pulse * .25), size: cellSize * .82)),
+          angle: _yardAnimationPhase * .28,
+          child: Icon(icon, color: Colors.white.withOpacity(.84 + pulse * .14), size: cellSize * 1.18)),
       'blue' => Transform.translate(
-          offset: Offset(0, sin(_yardAnimationPhase * 1.4) * cellSize * .12),
-          child: Icon(icon, color: Colors.white.withOpacity(.65 + pulse * .3), size: cellSize * .82)),
+          offset: Offset(0, sin(_yardAnimationPhase * 1.25) * cellSize * .12),
+          child: Icon(icon, color: Colors.white.withOpacity(.84 + pulse * .14), size: cellSize * 1.18)),
       _ => Transform.scale(
-          scale: .84 + pulse * .24,
-          child: Icon(icon, color: Colors.white.withOpacity(.65 + pulse * .3), size: cellSize * .82)),
+          scale: .92 + pulse * .12,
+          child: Icon(icon, color: Colors.white.withOpacity(.84 + pulse * .14), size: cellSize * 1.18)),
     };
-
     return Positioned(
       left: isRight ? cellSize * 9 : 0,
       top: isBottom ? cellSize * 9 : 0,
       width: cornerSize,
       height: cornerSize,
       child: IgnorePointer(
-        child: Container(
-          margin: EdgeInsets.all(cellSize * .12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          margin: EdgeInsets.all(cellSize * .10),
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Color.lerp(Colors.white, accent, .72)!.withOpacity(.34),
-                accent.withOpacity(.13),
-                Color.lerp(accent, Colors.black, .18)!.withOpacity(.22),
+                Color.lerp(Colors.white, accent, .24)!,
+                accent,
+                Color.lerp(accent, Colors.black, .22)!,
               ],
             ),
-            borderRadius: BorderRadius.circular(cellSize * .34),
-            border: Border.all(color: accent.withOpacity(.72 + pulse * .2), width: 2.0),
+            borderRadius: BorderRadius.circular(cellSize * .38),
+            border: Border.all(color: Colors.white.withOpacity(.52 + pulse * .18), width: 1.4),
             boxShadow: [
-              BoxShadow(color: accent.withOpacity(.12 + pulse * .16), blurRadius: 10 + pulse * 8, spreadRadius: 1),
-              BoxShadow(color: Colors.black.withOpacity(.12), blurRadius: 5, offset: const Offset(2, 3)),
+              BoxShadow(color: accent.withOpacity(.20 + pulse * .22), blurRadius: 12 + pulse * 10, spreadRadius: 1),
+              BoxShadow(color: Colors.black.withOpacity(.18), blurRadius: 7, offset: const Offset(2, 4)),
             ],
           ),
           child: Stack(
+            fit: StackFit.expand,
             children: [
-              Positioned(
-                left: cellSize * .12,
-                top: cellSize * .1,
-                child: Icon(Icons.circle_outlined, size: cellSize * .42, color: Colors.white.withOpacity(.22 + pulse * .18)),
-              ),
-              Positioned(
-                right: cellSize * .12,
-                bottom: cellSize * .08,
-                child: Icon(Icons.circle_outlined, size: cellSize * .58, color: Colors.white.withOpacity(.18 + pulse * .16)),
-              ),
-              Center(child: animatedEmblem),
-              Positioned(
-                left: cellSize * .18,
-                right: cellSize * .18,
-                bottom: cellSize * .12,
-                child: Container(
-                  height: 2,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4),
-                    gradient: LinearGradient(colors: [Colors.transparent, Colors.white.withOpacity(.65 + pulse * .3), Colors.transparent]),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(-.72, -.78),
+                    radius: 1.15,
+                    colors: [Colors.white.withOpacity(.24), Colors.transparent],
                   ),
                 ),
               ),
+              Center(child: emblem),
             ],
           ),
         ),
@@ -917,13 +947,18 @@ class _LudoScreenState extends State<LudoScreen> {
                     bg = const Color(0xFFFFD66E);
                   }
 
+                  final isHomeArea =
+                      (row < 6 && col < 6) ||
+                      (row < 6 && col > 8) ||
+                      (row > 8 && col < 6) ||
+                      (row > 8 && col > 8);
                   return Container(
-                    margin: const EdgeInsets.all(.35),
+                    margin: isHomeArea ? EdgeInsets.zero : const EdgeInsets.all(.35),
                     decoration: BoxDecoration(
                       color: bg,
                       border: Border.all(
-                        color: const Color(0xFFD5D8DE),
-                        width: .45,
+                        color: isHomeArea ? Colors.transparent : const Color(0xFFD5D8DE),
+                        width: isHomeArea ? 0 : .45,
                       ),
                     ),
                     child: Stack(
