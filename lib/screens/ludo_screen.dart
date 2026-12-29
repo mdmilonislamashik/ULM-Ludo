@@ -668,10 +668,10 @@ class _LudoScreenState extends State<LudoScreen> {
             // Use both viewport dimensions so the board grows as large as possible
             // without clipping on narrow, tall, short, or landscape displays.
             final maxBoardByWidth = min(constraints.maxWidth - 12, 548.0);
-            final maxBoardByHeight = (constraints.maxHeight - 470) / 1.40;
+            final maxBoardByHeight = (constraints.maxHeight - 330) / 1.25;
             final boardSize = min(maxBoardByWidth, maxBoardByHeight)
                 .clamp(220.0, 900.0).toDouble();
-            final diceGutter = (boardSize * .28).clamp(155.0, 165.0).toDouble();
+            final diceGutter = (boardSize * .24).clamp(92.0, 112.0).toDouble();
             return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(10, 10, 10, 44),
               child: Center(
@@ -831,7 +831,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 34),
+                      const SizedBox(height: 46),
                       Text('ULM LUDO  •  ONLINE MATCH',
                         style: TextStyle(color: Colors.white.withOpacity(.35), fontSize: 10,
                           letterSpacing: 1.8, fontWeight: FontWeight.w800)),
@@ -991,7 +991,7 @@ class _LudoScreenState extends State<LudoScreen> {
         !_isAwaitingDiceResult &&
         !_gameFinished;
     final accent = _colorFor(color);
-    final size = max(22.0, cellSize * .66);
+    final size = max(22.0, cellSize * .52);
     final progress = isThisDiceRolling ? _diceRollProgress : 0.0;
     final shownValue = _diceValuesByColor[color] ?? 1;
     final settledValue = isThisDiceRolling ? shownValue : (_hasVisibleDiceResult && isCurrentPlayer ? _diceValue : shownValue);
@@ -1084,7 +1084,7 @@ class _LudoScreenState extends State<LudoScreen> {
     final rollZ = isThisDiceRolling ? progress * 2 * pi : 0.0;
 
     return SizedBox(
-      width: max(72.0, size * 1.38),
+      width: max(68.0, size * 1.30),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1161,8 +1161,8 @@ class _LudoScreenState extends State<LudoScreen> {
           ),
           const SizedBox(height: 3),
           SizedBox(
-            width: 72,
-            height: 25,
+            width: 68,
+            height: 23,
             child: ElevatedButton(
               onPressed: isEnabled ? _handleDiceRoll : null,
               style: ElevatedButton.styleFrom(
@@ -1197,7 +1197,7 @@ class _LudoScreenState extends State<LudoScreen> {
           ),
           const SizedBox(height: 2),
           Container(
-            constraints: const BoxConstraints(minWidth: 72, minHeight: 22),
+            constraints: const BoxConstraints(minWidth: 68, minHeight: 20),
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
@@ -1220,7 +1220,7 @@ class _LudoScreenState extends State<LudoScreen> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: isCurrentPlayer ? const Color(0xFF9CFFD7) : Colors.white60,
-                fontSize: 13,
+                fontSize: 11,
                 fontWeight: FontWeight.w900,
               ),
             ),
