@@ -74,6 +74,7 @@ class _LudoScreenState extends State<LudoScreen> {
   Timer? _aiTimer;
   int _currentTurnIndex = 0;
   bool _gameFinished = false;
+  bool _soundEnabled = true;
   bool _isSubmittingMove = false;
   final Set<String> _animatingTokens = <String>{};
   String? _celebratingTokenKey;
@@ -86,6 +87,7 @@ class _LudoScreenState extends State<LudoScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(_loadSoundPreference());
     // Keep the match immersive; responsive layout uses the full available viewport.
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _yardAnimationTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
@@ -146,6 +148,17 @@ class _LudoScreenState extends State<LudoScreen> {
       _restoreSavedGame(widget.resumeData!);
       if (widget.isComputerMode && !_isMyTurn) _scheduleComputerTurn();
     }
+  }
+
+  Future<void> _loadSoundPreference() async {
+    final enabled = await GuestDataService.loadSoundEnabled();
+    if (mounted) setState(() => _soundEnabled = enabled);
+  }
+
+  Future<void> _toggleSound() async {
+    final next = !_soundEnabled;
+    setState(() => _soundEnabled = next);
+    await GuestDataService.saveSoundEnabled(next);
   }
 
   void _restoreSavedGame(Map<String, dynamic> data) {
@@ -722,6 +735,7 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   Future<void> _playDiceRollSound() async {
+    if (!_soundEnabled) return;
     try {
       await _diceAudioPlayer.stop();
       await _diceAudioPlayer.setReleaseMode(ReleaseMode.stop);
@@ -737,6 +751,7 @@ class _LudoScreenState extends State<LudoScreen> {
   // Each square gets its own short-lived player. Do not stop/restart a shared
   // player here: rapid animation steps would cut off earlier sounds entirely.
   Future<void> _playMoveStepSound() async {
+    if (!_soundEnabled) return;
     AudioPlayer? stepPlayer;
     try {
       stepPlayer = AudioPlayer();
@@ -759,6 +774,7 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   Future<void> _playEventSound(String asset) async {
+    if (!_soundEnabled) return;
     try {
       await _eventAudioPlayer.stop();
       await _eventAudioPlayer.setReleaseMode(ReleaseMode.stop);
@@ -872,6 +888,14 @@ class _LudoScreenState extends State<LudoScreen> {
                             style: TextStyle(color: Colors.white, fontSize: 15,
                               fontWeight: FontWeight.w900, letterSpacing: 1.5)),
                           const Spacer(),
+                          IconButton(
+                            tooltip: _soundEnabled ? 'সাউন্ড বন্ধ করুন' : 'সাউন্ড চালু করুন',
+                            onPressed: _toggleSound,
+                            icon: Icon(
+                              _soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                              color: _soundEnabled ? const Color(0xFF8BFFD5) : Colors.white60,
+                            ),
+                          ),
                           if (widget.isComputerMode || widget.isLocalMultiplayer)
                             IconButton(
                               tooltip: 'গেম সেভ করুন',
