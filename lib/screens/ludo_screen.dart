@@ -53,6 +53,7 @@ class _LudoScreenState extends State<LudoScreen> {
   int _currentTurnIndex = 0;
   bool _gameFinished = false;
   bool _isSubmittingMove = false;
+  final Set<String> _animatingTokens = <String>{};
 
   @override
   void initState() {
@@ -235,7 +236,12 @@ class _LudoScreenState extends State<LudoScreen> {
           for (final color in colorsList) {
             final values = rawPositions[color];
             if (values is List && values.length == 4) {
-              _gutiPositions[color] = values.map((value) => (value as num).toInt()).toList();
+              _gutiPositions[color] = values.asMap().entries.map((entry) {
+                final tokenKey = '$color-${entry.key}';
+                return _animatingTokens.contains(tokenKey)
+                    ? _gutiPositions[color]![entry.key]
+                    : (entry.value as num).toInt();
+              }).toList();
             }
           }
           if (turnIndex >= 0) _currentTurnIndex = turnIndex;
@@ -266,11 +272,8 @@ class _LudoScreenState extends State<LudoScreen> {
         });
       },
       onPlayerMoved: (color, gutiIndex, newPosition, diceValue) {
-        // প্রতিপক্ষ বা নিজের চালের রিয়েল-টাইম আপডেট এখানে হ্যান্ডেল হবে
         _animateDice(diceValue, () {
-          setState(() {
-            _gutiPositions[color]![gutiIndex] = newPosition;
-          });
+          _animateOnlineTokenMove(color, gutiIndex, newPosition);
         });
       },
       onGameStatus: (status) {
@@ -310,6 +313,26 @@ class _LudoScreenState extends State<LudoScreen> {
         });
       },
     );
+  }
+
+  Future<void> _animateOnlineTokenMove(String color, int index, int target) async {
+    if (!mounted || !_gutiPositions.containsKey(color) || index < 0 || index > 3) return;
+    final tokenKey = '$color-$index';
+    final start = _gutiPositions[color]![index];
+    _animatingTokens.add(tokenKey);
+    try {
+      if (target > start) {
+        for (var step = start == 0 ? 1 : start + 1; step <= target; step++) {
+          if (!mounted) return;
+          setState(() => _gutiPositions[color]![index] = step);
+          await Future.delayed(const Duration(milliseconds: 115));
+        }
+      } else if (mounted) {
+        setState(() => _gutiPositions[color]![index] = target);
+      }
+    } finally {
+      _animatingTokens.remove(tokenKey);
+    }
   }
 
   // ⚔️ ঘুঁটি কাটার লজিক (লুডু কিং স্টাইল)
