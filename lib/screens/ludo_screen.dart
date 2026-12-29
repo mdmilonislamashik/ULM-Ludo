@@ -72,7 +72,7 @@ class _LudoScreenState extends State<LudoScreen> {
     });
 
     _selectedTotalPlayers = widget.totalPlayers;
-    colorsList = [preferredColor, ...['blue', 'red', 'green', 'yellow'].where((color) => color != preferredColor)];
+    colorsList = [widget.preferredColor, ...['blue', 'red', 'green', 'yellow'].where((color) => color != widget.preferredColor)];
 
     // অল প্লেয়ার লিস্টে নিজের পজিশন অনুযায়ী কালার নির্ধারণ
     int myIndex = widget.allPlayers.indexOf(widget.userId);
@@ -796,7 +796,7 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   String _themeImage() {
-    switch (boardTheme) {
+    switch (widget.boardTheme) {
       case 'nature':
         return 'https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=900&q=85';
       case 'ocean':
