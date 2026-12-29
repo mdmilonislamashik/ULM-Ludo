@@ -21,6 +21,15 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedBots = 1;
   String _selectedHomeColor = 'blue';
   String _selectedBoardTheme = 'royal';
+  String _opponentCorner = 'auto';
+
+  String _oppositeCorner(String color) => const {'blue':'yellow','yellow':'blue','green':'red','red':'green'}[color]!;
+
+  List<String> _computerSeatColors() {
+    final opponent = _opponentCorner == 'auto' ? _oppositeCorner(_selectedHomeColor) : _opponentCorner;
+    final remaining = ['green','yellow','blue','red'].where((c) => c != _selectedHomeColor && c != opponent);
+    return [_selectedHomeColor, opponent, ...remaining];
+  }
   bool _isConnecting = false;
   bool _hasNavigated = false;
   Timer? _connectionTimeout;
@@ -55,6 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
         isComputerMode: true,
         preferredColor: _selectedHomeColor,
         boardTheme: _selectedBoardTheme,
+        playerColors: _computerSeatColors(),
       ),
     ));
   }
@@ -310,6 +320,24 @@ class _HomeScreenState extends State<HomeScreen> {
                             )).toList(),
                             onChanged: (value) => setState(() => _selectedBots = value ?? 1),
                           ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<String>(
+                            value: _opponentCorner,
+                            dropdownColor: const Color(0xFF202247),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                            decoration: _fieldDecoration('প্রথম কম্পিউটারের কর্নার', Icons.swap_horiz_rounded),
+                            items: [
+                              const DropdownMenuItem(value: 'auto', child: Text('অটোমেটিক বিপরীত কর্নার')),
+                              ...['blue','red','green','yellow'].where((c) => c != _selectedHomeColor).map((c) =>
+                                DropdownMenuItem(value: c, child: Text({'blue':'নীল কর্নার','red':'লাল কর্নার','green':'সবুজ কর্নার','yellow':'হলুদ কর্নার'}[c]!))),
+                            ],
+                            onChanged: (value) => setState(() => _opponentCorner = value ?? 'auto'),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(_opponentCorner == 'auto'
+                            ? 'আপনার কর্নার: $_selectedHomeColor • প্রথম AI থাকবে ঠিক বিপরীত কর্নারে।'
+                            : 'প্রথম AI-এর কর্নার আপনি নিজে নির্বাচন করেছেন। বাকি AI-রা অবশিষ্ট কর্নারে বসবে।',
+                            style: const TextStyle(color: Color(0xFFB8B7D5), fontSize: 11)),
                           const SizedBox(height: 12),
                           SizedBox(
                             height: 52,
