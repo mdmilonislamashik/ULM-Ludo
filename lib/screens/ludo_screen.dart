@@ -10,6 +10,8 @@ class LudoScreen extends StatefulWidget {
   final int totalPlayers;
   final List<String> allPlayers;
   final bool isComputerMode;
+  final String preferredColor;
+  final String boardTheme;
 
   const LudoScreen({
     super.key,
@@ -18,6 +20,8 @@ class LudoScreen extends StatefulWidget {
     required this.totalPlayers,
     required this.allPlayers,
     this.isComputerMode = false,
+    this.preferredColor = 'blue',
+    this.boardTheme = 'royal',
   });
 
   @override
@@ -68,7 +72,7 @@ class _LudoScreenState extends State<LudoScreen> {
     });
 
     _selectedTotalPlayers = widget.totalPlayers;
-    colorsList = ['blue', 'red', 'green', 'yellow'];
+    colorsList = [preferredColor, ...['blue', 'red', 'green', 'yellow'].where((color) => color != preferredColor)];
 
     // অল প্লেয়ার লিস্টে নিজের পজিশন অনুযায়ী কালার নির্ধারণ
     int myIndex = widget.allPlayers.indexOf(widget.userId);
@@ -289,6 +293,17 @@ class _LudoScreenState extends State<LudoScreen> {
                     ? _gutiPositions[color]![entry.key]
                     : (entry.value as num).toInt();
               }).toList();
+            }
+          }
+          if (players.isNotEmpty) {
+            final assignedColors = players
+                .map((player) => player['color']?.toString() ?? '')
+                .where((color) => _gutiPositions.containsKey(color))
+                .toList();
+            if (assignedColors.length == players.length) {
+              colorsList = assignedColors;
+              final ownIndex = players.indexWhere((player) => player['id']?.toString() == widget.userId);
+              if (ownIndex >= 0) myColor = assignedColors[ownIndex];
             }
           }
           if (turnIndex >= 0) _currentTurnIndex = turnIndex;
@@ -569,11 +584,16 @@ class _LudoScreenState extends State<LudoScreen> {
                               border: Border.all(color: const Color(0xFFFFF2C2), width: 2),
                               boxShadow: const [BoxShadow(color: Color(0xAA000000), blurRadius: 20, offset: Offset(0, 8))],
                             ),
-                            child: const Column(children: [
-                              Icon(Icons.emoji_events_rounded, color: Color(0xFF7B3E08), size: 48),
-                              SizedBox(height: 5),
-                              Text('বিজয়ী!', style: TextStyle(color: Color(0xFF512B0A), fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-                              Text('অসাধারণ খেলা! 🎉', style: TextStyle(color: Color(0xFF6B3B13), fontWeight: FontWeight.w800)),
+                            child: Stack(alignment: Alignment.center, children: [
+                              Positioned(top: 8, left: 12, child: Icon(Icons.auto_awesome, color: Colors.white.withOpacity(.65), size: 24)),
+                              Positioned(top: 12, right: 16, child: Icon(Icons.stars_rounded, color: Colors.white.withOpacity(.7), size: 27)),
+                              const Column(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(Icons.workspace_premium_rounded, color: Color(0xFF7B3E08), size: 54),
+                                SizedBox(height: 5),
+                                Text('CHAMPION', style: TextStyle(color: Color(0xFF7B3E08), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 3)),
+                                Text('বিজয়ী!', style: TextStyle(color: Color(0xFF512B0A), fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                                Text('অসাধারণ খেলা! 🎉', style: TextStyle(color: Color(0xFF6B3B13), fontWeight: FontWeight.w800)),
+                              ]),
                             ]),
                           ),
                         ),
@@ -775,6 +795,19 @@ class _LudoScreenState extends State<LudoScreen> {
     return _trackCells[(_startOffsets[color]! + progress - 1) % 52];
   }
 
+  String _themeImage() {
+    switch (boardTheme) {
+      case 'nature':
+        return 'https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=900&q=85';
+      case 'ocean':
+        return 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=900&q=85';
+      case 'galaxy':
+        return 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=900&q=85';
+      default:
+        return 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=85';
+    }
+  }
+
   Widget _buildAnimatedHomeCorner(String color, double cellSize) {
     final accent = _colorFor(color);
     final pulse = .5 + .5 * sin(_yardAnimationPhase);
@@ -782,24 +815,16 @@ class _LudoScreenState extends State<LudoScreen> {
     final isRight = color == 'yellow' || color == 'red';
     final isBottom = color == 'blue' || color == 'red';
     final icon = switch (color) {
-      'green' => Icons.eco_rounded,
-      'yellow' => Icons.auto_awesome_rounded,
-      'blue' => Icons.water_drop_rounded,
+      'green' => Icons.forest_rounded,
+      'yellow' => Icons.workspace_premium_rounded,
+      'blue' => Icons.waves_rounded,
       _ => Icons.local_fire_department_rounded,
     };
     final Widget emblem = switch (color) {
-      'green' => Transform.scale(
-          scale: .94 + pulse * .1,
-          child: Icon(icon, color: Colors.white.withOpacity(.82 + pulse * .16), size: cellSize * 1.18)),
-      'yellow' => Transform.rotate(
-          angle: _yardAnimationPhase * .28,
-          child: Icon(icon, color: Colors.white.withOpacity(.84 + pulse * .14), size: cellSize * 1.18)),
-      'blue' => Transform.translate(
-          offset: Offset(0, sin(_yardAnimationPhase * 1.25) * cellSize * .12),
-          child: Icon(icon, color: Colors.white.withOpacity(.84 + pulse * .14), size: cellSize * 1.18)),
-      _ => Transform.scale(
-          scale: .92 + pulse * .12,
-          child: Icon(icon, color: Colors.white.withOpacity(.84 + pulse * .14), size: cellSize * 1.18)),
+      'green' => Transform.scale(scale: .96 + pulse * .08, child: Icon(icon, color: Colors.white, size: cellSize * 1.25)),
+      'yellow' => Transform.rotate(angle: _yardAnimationPhase * .22, child: Icon(icon, color: Colors.white, size: cellSize * 1.25)),
+      'blue' => Transform.translate(offset: Offset(0, sin(_yardAnimationPhase * 1.2) * cellSize * .1), child: Icon(icon, color: Colors.white, size: cellSize * 1.25)),
+      _ => Transform.scale(scale: .94 + pulse * .1, child: Icon(icon, color: Colors.white, size: cellSize * 1.25)),
     };
     return Positioned(
       left: isRight ? cellSize * 9 : 0,
@@ -807,42 +832,36 @@ class _LudoScreenState extends State<LudoScreen> {
       width: cornerSize,
       height: cornerSize,
       child: IgnorePointer(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          margin: EdgeInsets.all(cellSize * .10),
+        child: Container(
+          margin: EdgeInsets.all(cellSize * .08),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.lerp(Colors.white, accent, .24)!,
-                accent,
-                Color.lerp(accent, Colors.black, .22)!,
-              ],
-            ),
-            borderRadius: BorderRadius.circular(cellSize * .38),
-            border: Border.all(color: Colors.white.withOpacity(.52 + pulse * .18), width: 1.4),
+            borderRadius: BorderRadius.circular(cellSize * .34),
+            border: Border.all(color: Colors.white.withOpacity(.75), width: 1.5),
             boxShadow: [
-              BoxShadow(color: accent.withOpacity(.20 + pulse * .22), blurRadius: 12 + pulse * 10, spreadRadius: 1),
-              BoxShadow(color: Colors.black.withOpacity(.18), blurRadius: 7, offset: const Offset(2, 4)),
+              BoxShadow(color: accent.withOpacity(.34 + pulse * .2), blurRadius: 14 + pulse * 7, spreadRadius: 1),
+              BoxShadow(color: Colors.black.withOpacity(.28), blurRadius: 8, offset: const Offset(2, 5)),
             ],
           ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(-.72, -.78),
-                    radius: 1.15,
-                    colors: [Colors.white.withOpacity(.24), Colors.transparent],
-                  ),
-                ),
-              ),
-              Center(child: emblem),
-            ],
-          ),
+          child: Stack(fit: StackFit.expand, children: [
+            Image.network(_themeImage(), fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => DecoratedBox(decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  colors: [Color.lerp(Colors.white, accent, .2)!, accent, Color.lerp(accent, Colors.black, .35)!])))),
+            DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [accent.withOpacity(.48), accent.withOpacity(.68), Color.lerp(accent, Colors.black, .55)!.withOpacity(.78)]))),
+            DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(
+              center: const Alignment(-.7, -.8), radius: 1.1,
+              colors: [Colors.white.withOpacity(.35), Colors.transparent]))),
+            Center(child: AnimatedScale(scale: 1 + pulse * .055, duration: const Duration(milliseconds: 180),
+              child: Container(
+                padding: EdgeInsets.all(cellSize * .22),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black.withOpacity(.18),
+                  border: Border.all(color: Colors.white.withOpacity(.45)),
+                  boxShadow: [BoxShadow(color: accent.withOpacity(.5), blurRadius: 13)]),
+                child: emblem))),
+          ]),
         ),
       ),
     );
