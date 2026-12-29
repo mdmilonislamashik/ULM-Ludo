@@ -54,10 +54,16 @@ class _LudoScreenState extends State<LudoScreen> {
   bool _gameFinished = false;
   bool _isSubmittingMove = false;
   final Set<String> _animatingTokens = <String>{};
+  Timer? _yardAnimationTimer;
+  double _yardAnimationPhase = 0;
 
   @override
   void initState() {
     super.initState();
+    _yardAnimationTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
+      if (!mounted) return;
+      setState(() => _yardAnimationPhase = (_yardAnimationPhase + .055) % (2 * pi));
+    });
 
     _selectedTotalPlayers = widget.totalPlayers;
     colorsList = ['blue', 'red', 'green', 'yellow'];
@@ -450,6 +456,7 @@ class _LudoScreenState extends State<LudoScreen> {
     _diceTimer?.cancel();
     _diceResponseTimer?.cancel();
     _aiTimer?.cancel();
+    _yardAnimationTimer?.cancel();
     if (!widget.isComputerMode) _socketService.disconnect();
     super.dispose();
   }
@@ -727,6 +734,90 @@ class _LudoScreenState extends State<LudoScreen> {
     return _trackCells[(_startOffsets[color]! + progress - 1) % 52];
   }
 
+  Widget _buildAnimatedHomeCorner(String color, double cellSize) {
+    final accent = _colorFor(color);
+    final pulse = .5 + .5 * sin(_yardAnimationPhase);
+    final cornerSize = cellSize * 6;
+    final isRight = color == 'yellow' || color == 'red';
+    final isBottom = color == 'blue' || color == 'red';
+    final icon = switch (color) {
+      'green' => Icons.eco_rounded,
+      'yellow' => Icons.auto_awesome_rounded,
+      'blue' => Icons.water_drop_rounded,
+      _ => Icons.local_fire_department_rounded,
+    };
+    Widget animatedEmblem = switch (color) {
+      'green' => Transform.scale(
+          scale: .88 + pulse * .2,
+          child: Icon(icon, color: Colors.white.withOpacity(.65 + pulse * .3), size: cellSize * .78)),
+      'yellow' => Transform.rotate(
+          angle: _yardAnimationPhase * .55,
+          child: Icon(icon, color: Colors.white.withOpacity(.7 + pulse * .25), size: cellSize * .82)),
+      'blue' => Transform.translate(
+          offset: Offset(0, sin(_yardAnimationPhase * 1.4) * cellSize * .12),
+          child: Icon(icon, color: Colors.white.withOpacity(.65 + pulse * .3), size: cellSize * .82)),
+      _ => Transform.scale(
+          scale: .84 + pulse * .24,
+          child: Icon(icon, color: Colors.white.withOpacity(.65 + pulse * .3), size: cellSize * .82)),
+    };
+
+    return Positioned(
+      left: isRight ? cellSize * 9 : 0,
+      top: isBottom ? cellSize * 9 : 0,
+      width: cornerSize,
+      height: cornerSize,
+      child: IgnorePointer(
+        child: Container(
+          margin: EdgeInsets.all(cellSize * .12),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(Colors.white, accent, .72)!.withOpacity(.34),
+                accent.withOpacity(.13),
+                Color.lerp(accent, Colors.black, .18)!.withOpacity(.22),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(cellSize * .34),
+            border: Border.all(color: accent.withOpacity(.72 + pulse * .2), width: 2.0),
+            boxShadow: [
+              BoxShadow(color: accent.withOpacity(.12 + pulse * .16), blurRadius: 10 + pulse * 8, spreadRadius: 1),
+              BoxShadow(color: Colors.black.withOpacity(.12), blurRadius: 5, offset: const Offset(2, 3)),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                left: cellSize * .12,
+                top: cellSize * .1,
+                child: Icon(Icons.circle_outlined, size: cellSize * .42, color: Colors.white.withOpacity(.22 + pulse * .18)),
+              ),
+              Positioned(
+                right: cellSize * .12,
+                bottom: cellSize * .08,
+                child: Icon(Icons.circle_outlined, size: cellSize * .58, color: Colors.white.withOpacity(.18 + pulse * .16)),
+              ),
+              Center(child: animatedEmblem),
+              Positioned(
+                left: cellSize * .18,
+                right: cellSize * .18,
+                bottom: cellSize * .12,
+                child: Container(
+                  height: 2,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(4),
+                    gradient: LinearGradient(colors: [Colors.transparent, Colors.white.withOpacity(.65 + pulse * .3), Colors.transparent]),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildLudoGrid() {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -857,6 +948,10 @@ class _LudoScreenState extends State<LudoScreen> {
                 },
               ),
             ),
+            _buildAnimatedHomeCorner('green', cellSize),
+            _buildAnimatedHomeCorner('yellow', cellSize),
+            _buildAnimatedHomeCorner('blue', cellSize),
+            _buildAnimatedHomeCorner('red', cellSize),
             ...visibleTokens,
           ],
         );
