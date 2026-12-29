@@ -183,6 +183,7 @@ class _LudoScreenState extends State<LudoScreen> {
       myColor = _activeTurnColor;
       _hasRolledDice = false;
       _isRolling = false;
+      _hasVisibleDiceResult = false;
       _statusMessage = widget.isLocalMultiplayer
           ? '${_activeLocalPlayer} এর চাল! দান চালুন। 🎲'
           : (_isMyTurn ? 'আপনার চাল! দান চালুন। 🎲' : '${_activeLocalPlayer} দান চালছে…');
@@ -1125,7 +1126,7 @@ class _LudoScreenState extends State<LudoScreen> {
           const SizedBox(height: 3),
           SizedBox(
             width: 76,
-            height: 22,
+            height: 20,
             child: ElevatedButton(
               onPressed: isEnabled ? _handleDiceRoll : null,
               style: ElevatedButton.styleFrom(
@@ -1160,7 +1161,7 @@ class _LudoScreenState extends State<LudoScreen> {
           ),
           const SizedBox(height: 2),
           Container(
-            constraints: const BoxConstraints(minWidth: 76, minHeight: 14),
+            constraints: const BoxConstraints(minWidth: 76, minHeight: 18),
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
@@ -1183,7 +1184,7 @@ class _LudoScreenState extends State<LudoScreen> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: isCurrentPlayer ? const Color(0xFF9CFFD7) : Colors.white60,
-                fontSize: 9,
+                fontSize: 10.5,
                 fontWeight: FontWeight.w900,
               ),
             ),
