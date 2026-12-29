@@ -5,10 +5,9 @@
  <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff7777"/><stop offset="1" stop-color="#a90022"/></linearGradient>
  <linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8aff88"/><stop offset="1" stop-color="#00833e"/></linearGradient>
  <linearGradient id="yellow" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff78a"/><stop offset="1" stop-color="#e58b00"/></linearGradient>
- <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="8"/><feOffset dy="8"/><feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs>
 <ellipse cx="256" cy="474" rx="206" ry="22" fill="#03091e" opacity=".55"/>
-<g filter="url(#shadow)">
+<g>
  <path d="M256 22 L278 66 325 43 322 91 373 91 346 128 390 153 337 171 331 207 181 207 175 171 122 153 166 128 139 91 190 91 187 43 234 66Z" fill="url(#gold)" stroke="#8b4100" stroke-width="9" stroke-linejoin="round"/>
  <path d="M202 173 Q256 194 310 173 L322 226 190 226Z" fill="url(#gold)" stroke="#8b4100" stroke-width="7"/>
  <rect x="67" y="174" width="378" height="244" rx="48" fill="url(#gold)" stroke="#fff0a0" stroke-width="8"/>
