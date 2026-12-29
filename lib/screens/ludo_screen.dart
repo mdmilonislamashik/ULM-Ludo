@@ -591,7 +591,7 @@ class _LudoScreenState extends State<LudoScreen> {
                                 Icon(Icons.workspace_premium_rounded, color: Color(0xFF7B3E08), size: 54),
                                 SizedBox(height: 5),
                                 Text('CHAMPION', style: TextStyle(color: Color(0xFF7B3E08), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 3)),
-                                Text('বিজয়ী!', style: TextStyle(color: Color(0xFF512B0A), fontSize: 27, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                                Text(_statusMessage, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF512B0A), fontSize: 15, fontWeight: FontWeight.w900)),
                                 Text('অসাধারণ খেলা! 🎉', style: TextStyle(color: Color(0xFF6B3B13), fontWeight: FontWeight.w800)),
                               ]),
                             ]),
@@ -984,17 +984,39 @@ class _LudoScreenState extends State<LudoScreen> {
                       alignment: Alignment.center,
                       children: [
                         if (trackIndex >= 0 &&
-                            [0, 13, 26, 39].contains(trackIndex))
-                          Icon(
-                            Icons.play_arrow_rounded,
-                            size: 13,
-                            color: Colors.black.withOpacity(.28),
+                            [0, 8, 13, 21, 26, 34, 39, 47].contains(trackIndex))
+                          Container(
+                            width: cellSize * .58,
+                            height: cellSize * .58,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFFFFF4C5), Color(0xFFFFC94B), Color(0xFFB97819)],
+                              ),
+                              border: Border.all(color: Colors.white.withOpacity(.9), width: 1),
+                              boxShadow: const [BoxShadow(color: Color(0x665A3B08), blurRadius: 3, offset: Offset(1, 2))],
+                            ),
+                            child: Icon(
+                              Icons.shield_rounded,
+                              size: cellSize * .36,
+                              color: const Color(0xFF76501A),
+                            ),
                           ),
                         if (row == 7 && col == 7)
-                          const Icon(
-                            Icons.emoji_events_rounded,
-                            color: Color(0xFFE9A400),
-                            size: 22,
+                          Container(
+                            width: cellSize * 2.2,
+                            height: cellSize * 2.2,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const RadialGradient(
+                                colors: [Color(0xFFFFF8D9), Color(0xFFFFD66E), Color(0xFFB9771C)],
+                              ),
+                              border: Border.all(color: Colors.white, width: 1.5),
+                              boxShadow: const [BoxShadow(color: Color(0x665A3B08), blurRadius: 8, offset: Offset(1, 3))],
+                            ),
+                            child: const Icon(Icons.workspace_premium_rounded, color: Color(0xFF74450C), size: 25),
                           ),
                       ],
                     ),
