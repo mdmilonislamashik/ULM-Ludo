@@ -85,10 +85,13 @@ class _LudoScreenState extends State<LudoScreen> {
     // Board mapping: blue=bottom-left, yellow=top-right,
     // green=top-left, red=bottom-right.
     if (widget.isComputerMode && widget.totalPlayers == 2) {
-      colorsList = [
-        widget.preferredColor,
-        oppositeCorner[widget.preferredColor] ?? 'yellow',
-      ];
+      // Respect an explicitly selected opponent corner from the home screen.
+      // Only fall back to the opposite corner when no seat list was supplied.
+      colorsList = widget.playerColors ??
+          [
+            widget.preferredColor,
+            oppositeCorner[widget.preferredColor] ?? 'yellow',
+          ];
     } else {
       colorsList = widget.playerColors ??
           [widget.preferredColor, ...['blue', 'red', 'green', 'yellow']
@@ -895,10 +898,10 @@ class _LudoScreenState extends State<LudoScreen> {
         final tokenSize = (cellSize * .70).clamp(12.0, 24.0);
         final visibleTokens = <Widget>[];
 
+        // Render every assigned seat. In a two-player match the second
+        // player may be yellow or green, so player-count based color hiding
+        // incorrectly made the opponent's four tokens invisible.
         for (final color in colorsList) {
-          if (color == 'green' && _selectedTotalPlayers < 3) continue;
-          if (color == 'yellow' && _selectedTotalPlayers < 4) continue;
-
           for (var i = 0; i < 4; i++) {
             final position = _gutiPositions[color]![i];
             final cell = _cellForToken(color, position, i);
