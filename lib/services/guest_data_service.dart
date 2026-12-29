@@ -5,6 +5,7 @@ class GuestDataService {
   static const _gameKey = 'ulm_ludo_saved_game_v1';
   static const _languageKey = 'ulm_ludo_language_v1';
   static const _notificationsKey = 'ulm_ludo_notifications_v1';
+  static const _soundKey = 'ulm_ludo_sound_enabled_v1';
 
   static Future<void> saveGame(Map<String, dynamic> snapshot) async {
     final prefs = await SharedPreferences.getInstance();
@@ -37,6 +38,16 @@ class GuestDataService {
   static Future<void> saveLanguage(String language) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_languageKey, language == 'en' ? 'en' : 'bn');
+  }
+
+  static Future<bool> loadSoundEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_soundKey) ?? true;
+  }
+
+  static Future<void> saveSoundEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_soundKey, enabled);
   }
 
   static Future<void> addNotification(String message) async {
