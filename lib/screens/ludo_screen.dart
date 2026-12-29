@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../services/socket_service.dart';
+import '../services/guest_data_service.dart';
 
 class LudoScreen extends StatefulWidget {
   final String userId;
@@ -15,6 +16,7 @@ class LudoScreen extends StatefulWidget {
   final String preferredColor;
   final String boardTheme;
   final List<String>? playerColors;
+  final Map<String, dynamic>? resumeData;
 
   const LudoScreen({
     super.key,
@@ -27,6 +29,7 @@ class LudoScreen extends StatefulWidget {
     this.preferredColor = 'blue',
     this.boardTheme = 'royal',
     this.playerColors,
+    this.resumeData,
   });
 
   @override
@@ -71,6 +74,7 @@ class _LudoScreenState extends State<LudoScreen> {
   Timer? _aiTimer;
   int _currentTurnIndex = 0;
   bool _gameFinished = false;
+  bool _soundEnabled = true;
   bool _isSubmittingMove = false;
   final Set<String> _animatingTokens = <String>{};
   String? _celebratingTokenKey;
@@ -83,6 +87,7 @@ class _LudoScreenState extends State<LudoScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(_loadSoundPreference());
     // Keep the match immersive; responsive layout uses the full available viewport.
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _yardAnimationTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
@@ -139,6 +144,76 @@ class _LudoScreenState extends State<LudoScreen> {
     } else {
       _listenGameEvents();
     }
+    if (widget.resumeData != null) {
+      _restoreSavedGame(widget.resumeData!);
+      if (widget.isComputerMode && !_isMyTurn) _scheduleComputerTurn();
+    }
+  }
+
+  Future<void> _loadSoundPreference() async {
+    final enabled = await GuestDataService.loadSoundEnabled();
+    if (mounted) setState(() => _soundEnabled = enabled);
+  }
+
+  Future<void> _toggleSound() async {
+    final next = !_soundEnabled;
+    setState(() => _soundEnabled = next);
+    await GuestDataService.saveSoundEnabled(next);
+  }
+
+  void _restoreSavedGame(Map<String, dynamic> data) {
+    try {
+      final positions = data['positions'];
+      if (positions is Map) {
+        for (final color in ['green', 'yellow', 'blue', 'red']) {
+          final values = positions[color];
+          if (values is List && values.length == 4) {
+            _gutiPositions[color] = values.map((value) => (value as num).toInt()).toList();
+          }
+        }
+      }
+      _currentTurnIndex = ((data['turnIndex'] as num?)?.toInt() ?? 0)
+          .clamp(0, widget.allPlayers.length - 1);
+      _diceValue = (data['diceValue'] as num?)?.toInt() ?? 1;
+      _hasRolledDice = data['hasRolledDice'] == true;
+      _hasVisibleDiceResult = _hasRolledDice;
+      _gameFinished = data['gameFinished'] == true;
+      final streaks = data['sixStreaks'];
+      if (streaks is Map) {
+        for (final entry in streaks.entries) {
+          final index = int.tryParse(entry.key.toString());
+          if (index != null && entry.value is num) _consecutiveSixesByTurn[index] = (entry.value as num).toInt();
+        }
+      }
+      _isMyTurn = widget.isLocalMultiplayer || _currentTurnIndex == 0;
+      myColor = _activeTurnColor;
+      _diceValuesByColor[myColor] = _diceValue;
+      _statusMessage = 'আগের গেমটি পুনরায় চালু হয়েছে।';
+    } catch (_) {
+      _statusMessage = 'সেভ করা গেমটি পুরোপুরি পুনরুদ্ধার করা যায়নি।';
+    }
+  }
+
+  Future<void> _saveLocalGame() async {
+    if (!widget.isComputerMode && !widget.isLocalMultiplayer) return;
+    await GuestDataService.saveGame({
+      'userId': widget.userId,
+      'roomCode': widget.roomCode,
+      'totalPlayers': widget.totalPlayers,
+      'allPlayers': widget.allPlayers,
+      'isComputerMode': widget.isComputerMode,
+      'isLocalMultiplayer': widget.isLocalMultiplayer,
+      'preferredColor': widget.preferredColor,
+      'boardTheme': widget.boardTheme,
+      'playerColors': colorsList,
+      'positions': _gutiPositions,
+      'turnIndex': _currentTurnIndex,
+      'diceValue': _diceValue,
+      'hasRolledDice': _hasRolledDice,
+      'gameFinished': _gameFinished,
+      'sixStreaks': _consecutiveSixesByTurn.map((key, value) => MapEntry(key.toString(), value)),
+      'savedAt': DateTime.now().toIso8601String(),
+    });
   }
 
   String get _activeLocalPlayer =>
@@ -172,6 +247,8 @@ class _LudoScreenState extends State<LudoScreen> {
             ? (value == 6 ? 'ছক্কা! একটি ঘুঁটি বেছে নিন। ✨' : 'হাইলাইট করা ঘুঁটি বেছে নিন।')
             : 'এই দানে কোনো ঘুঁটি চালানো যাবে না।';
       });
+      // Persist the rolled result too, so resuming does not reroll the turn.
+      unawaited(_saveLocalGame());
       if (!_hasAnyMove(myColor, value)) {
         if (value == 6) {
           setState(() {
@@ -199,6 +276,7 @@ class _LudoScreenState extends State<LudoScreen> {
           ? '${_activeLocalPlayer} এর চাল! দান চালুন। 🎲'
           : (_isMyTurn ? 'আপনার চাল! দান চালুন। 🎲' : '${_activeLocalPlayer} দান চালছে…');
     });
+    unawaited(_saveLocalGame());
     if (widget.isComputerMode && !_isMyTurn) _scheduleComputerTurn();
   }
 
@@ -289,6 +367,7 @@ class _LudoScreenState extends State<LudoScreen> {
       setState(() {
         _statusMessage = '${color.toUpperCase()} ঘুঁটি ${step - (oldPos == 0 ? 0 : oldPos)} / $diceValue ঘর এগোচ্ছে…';
       });
+      unawaited(_saveLocalGame());
     }
     if (!mounted) return;
     final wasCaptured = _checkGutiCut(color, nextPos);
@@ -308,6 +387,8 @@ class _LudoScreenState extends State<LudoScreen> {
             ? 'অভিনন্দন! আপনি গেম জিতেছেন! 🏆'
             : '${_activeLocalPlayer} গেম জিতেছে!';
       });
+      // A completed match should not remain in the Resume card.
+      unawaited(GuestDataService.clearGame());
       return;
     }
     if (diceValue == 6 || wasCaptured || reachedHome) {
@@ -319,6 +400,7 @@ class _LudoScreenState extends State<LudoScreen> {
             ? (_isMyTurn ? 'ঘুঁটি কেটেছেন! আবার আপনার চাল।' : '${_activeLocalPlayer} ঘুঁটি কেটেছে, আবার খেলছে…')
             : (_isMyTurn ? (reachedHome ? 'ঘুঁটি ঘরে পৌঁছেছে! আবার আপনার চাল।' : 'ছক্কা! আবার আপনার চাল।') : '${_activeLocalPlayer} আবার খেলছে…');
       });
+      unawaited(_saveLocalGame());
       if (widget.isComputerMode && !_isMyTurn) _scheduleComputerTurn();
     } else {
       _advanceLocalTurn();
@@ -328,7 +410,11 @@ class _LudoScreenState extends State<LudoScreen> {
   void _listenGameEvents() {
     _socketService.connectToServer(
       userId: widget.userId,
-      onRoomUpdated: (roomCode, players, totalPlayers) {},
+      onRoomUpdated: (roomCode, players, totalPlayers) {
+        if (players.isNotEmpty) {
+          unawaited(GuestDataService.addNotification('রুম $roomCode-এ খেলোয়াড় সংযুক্ত: ${players.join(', ')}'));
+        }
+      },
       onStateSnapshot: (snapshot) {
         if (!mounted) return;
         final rawPositions = snapshot['positions'];
@@ -649,6 +735,7 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   Future<void> _playDiceRollSound() async {
+    if (!_soundEnabled) return;
     try {
       await _diceAudioPlayer.stop();
       await _diceAudioPlayer.setReleaseMode(ReleaseMode.stop);
@@ -664,6 +751,7 @@ class _LudoScreenState extends State<LudoScreen> {
   // Each square gets its own short-lived player. Do not stop/restart a shared
   // player here: rapid animation steps would cut off earlier sounds entirely.
   Future<void> _playMoveStepSound() async {
+    if (!_soundEnabled) return;
     AudioPlayer? stepPlayer;
     try {
       stepPlayer = AudioPlayer();
@@ -686,6 +774,7 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   Future<void> _playEventSound(String asset) async {
+    if (!_soundEnabled) return;
     try {
       await _eventAudioPlayer.stop();
       await _eventAudioPlayer.setReleaseMode(ReleaseMode.stop);
@@ -799,7 +888,26 @@ class _LudoScreenState extends State<LudoScreen> {
                             style: TextStyle(color: Colors.white, fontSize: 15,
                               fontWeight: FontWeight.w900, letterSpacing: 1.5)),
                           const Spacer(),
-                          const SizedBox(width: 48),
+                          IconButton(
+                            tooltip: _soundEnabled ? 'সাউন্ড বন্ধ করুন' : 'সাউন্ড চালু করুন',
+                            onPressed: _toggleSound,
+                            icon: Icon(
+                              _soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                              color: _soundEnabled ? const Color(0xFF8BFFD5) : Colors.white60,
+                            ),
+                          ),
+                          if (widget.isComputerMode || widget.isLocalMultiplayer)
+                            IconButton(
+                              tooltip: 'গেম সেভ করুন',
+                              onPressed: () async {
+                                await _saveLocalGame();
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('গেমটি এই ডিভাইসে সেভ হয়েছে।')),
+                                );
+                              },
+                              icon: const Icon(Icons.save_rounded, color: Color(0xFFFFD77A)),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 7),
