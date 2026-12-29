@@ -52,6 +52,13 @@ class _LudoScreenState extends State<LudoScreen> {
   int _diceValue = 1;
   bool _isMyTurn = false;
   bool _isRolling = false;
+  String? _rollingDiceColor;
+  final Map<String, int> _diceValuesByColor = {
+    'green': 1, 'yellow': 1, 'blue': 1, 'red': 1,
+  };
+  final Map<String, String> _playerColorById = {};
+  double _diceRollProgress = 0;
+  bool _hasVisibleDiceResult = false;
   bool _hasRolledDice = false;
   bool _isAwaitingDiceResult = false;
   Timer? _diceResponseTimer;
@@ -62,6 +69,7 @@ class _LudoScreenState extends State<LudoScreen> {
   bool _gameFinished = false;
   bool _isSubmittingMove = false;
   final Set<String> _animatingTokens = <String>{};
+  String? _celebratingTokenKey;
   final Map<String, Offset> _visualTokenCells = <String, Offset>{};
   Timer? _yardAnimationTimer;
   double _yardAnimationPhase = 0;
@@ -144,7 +152,7 @@ class _LudoScreenState extends State<LudoScreen> {
     final sixStreak = _consecutiveSixesByTurn[_currentTurnIndex] ?? 0;
     if (value == 6 && sixStreak >= 2) {
       _consecutiveSixesByTurn[_currentTurnIndex] = 0;
-      _animateDice(value, () {
+      _animateDice(_activeTurnColor, value, () {
         if (!mounted) return;
         setState(() => _statusMessage = 'পরপর তিনবার ছক্কা! এই পালাটি বাতিল।');
         _aiTimer = Timer(const Duration(milliseconds: 700), _advanceLocalTurn);
@@ -152,7 +160,7 @@ class _LudoScreenState extends State<LudoScreen> {
       return;
     }
     _consecutiveSixesByTurn[_currentTurnIndex] = value == 6 ? sixStreak + 1 : 0;
-    _animateDice(value, () {
+    _animateDice(_activeTurnColor, value, () {
       if (!mounted) return;
       setState(() {
         _hasRolledDice = true;
@@ -181,6 +189,8 @@ class _LudoScreenState extends State<LudoScreen> {
       myColor = _activeTurnColor;
       _hasRolledDice = false;
       _isRolling = false;
+      _rollingDiceColor = null;
+      _hasVisibleDiceResult = false;
       _statusMessage = widget.isLocalMultiplayer
           ? '${_activeLocalPlayer} এর চাল! দান চালুন। 🎲'
           : (_isMyTurn ? 'আপনার চাল! দান চালুন। 🎲' : '${_activeLocalPlayer} দান চালছে…');
@@ -200,7 +210,7 @@ class _LudoScreenState extends State<LudoScreen> {
     final sixStreak = _consecutiveSixesByTurn[_currentTurnIndex] ?? 0;
     if (value == 6 && sixStreak >= 2) {
       _consecutiveSixesByTurn[_currentTurnIndex] = 0;
-      _animateDice(value, () {
+      _animateDice(color, value, () {
         if (!mounted) return;
         setState(() => _statusMessage = 'পরপর তিনবার ছক্কা! কম্পিউটারের পালা বাতিল।');
         _aiTimer = Timer(const Duration(milliseconds: 650), _advanceLocalTurn);
@@ -208,7 +218,7 @@ class _LudoScreenState extends State<LudoScreen> {
       return;
     }
     _consecutiveSixesByTurn[_currentTurnIndex] = value == 6 ? sixStreak + 1 : 0;
-    _animateDice(value, () {
+    _animateDice(color, value, () {
       if (!mounted) return;
       setState(() {
         _hasRolledDice = true;
@@ -282,6 +292,8 @@ class _LudoScreenState extends State<LudoScreen> {
     HapticFeedback.lightImpact();
     if (wasCaptured) HapticFeedback.mediumImpact();
 
+    final reachedHome = nextPos == maxPosition;
+    if (reachedHome) await _celebrateTokenHome(color, index);
     if (_gutiPositions[color]!.every((position) => position == maxPosition)) {
       setState(() {
         _gameFinished = true;
@@ -291,14 +303,14 @@ class _LudoScreenState extends State<LudoScreen> {
       });
       return;
     }
-    if (diceValue == 6 || wasCaptured) {
+    if (diceValue == 6 || wasCaptured || reachedHome) {
       setState(() {
         _hasRolledDice = false;
         _isMyTurn = widget.isLocalMultiplayer || _currentTurnIndex == 0;
         myColor = _activeTurnColor;
         _statusMessage = wasCaptured
             ? (_isMyTurn ? 'ঘুঁটি কেটেছেন! আবার আপনার চাল।' : '${_activeLocalPlayer} ঘুঁটি কেটেছে, আবার খেলছে…')
-            : (_isMyTurn ? 'ছক্কা! আবার আপনার চাল।' : '${_activeLocalPlayer} আবার খেলছে…');
+            : (_isMyTurn ? (reachedHome ? 'ঘুঁটি ঘরে পৌঁছেছে! আবার আপনার চাল।' : 'ছক্কা! আবার আপনার চাল।') : '${_activeLocalPlayer} আবার খেলছে…');
       });
       if (widget.isComputerMode && !_isMyTurn) _scheduleComputerTurn();
     } else {
@@ -345,6 +357,14 @@ class _LudoScreenState extends State<LudoScreen> {
             }
           }
           if (players.isNotEmpty) {
+            _playerColorById.clear();
+            for (final player in players) {
+              final id = player['id']?.toString() ?? '';
+              final color = player['color']?.toString() ?? '';
+              if (id.isNotEmpty && _gutiPositions.containsKey(color)) {
+                _playerColorById[id] = color;
+              }
+            }
             final assignedColors = players
                 .map((player) => player['color']?.toString() ?? '')
                 .where((color) => _gutiPositions.containsKey(color))
@@ -358,7 +378,11 @@ class _LudoScreenState extends State<LudoScreen> {
           if (turnIndex >= 0) _currentTurnIndex = turnIndex;
           _isMyTurn = activePlayer == widget.userId;
           _hasRolledDice = pendingDice != null && _isMyTurn;
-          if (pendingDice is num) _diceValue = pendingDice.toInt();
+          if (pendingDice is num) {
+            _diceValue = pendingDice.toInt();
+            _diceValuesByColor[_activeTurnColor] = _diceValue;
+            _hasVisibleDiceResult = true;
+          }
           _gameFinished = snapshot['status'] == 'finished';
           _isSubmittingMove = false;
           if (_gameFinished) {
@@ -375,6 +399,8 @@ class _LudoScreenState extends State<LudoScreen> {
         _isAwaitingDiceResult = false;
         setState(() {
           _isRolling = false;
+          _rollingDiceColor = null;
+          _hasVisibleDiceResult = false;
           _isMyTurn = isMyTurn;
           _hasRolledDice = false;
           _statusMessage = isMyTurn
@@ -383,9 +409,10 @@ class _LudoScreenState extends State<LudoScreen> {
         });
       },
       onPlayerMoved: (color, gutiIndex, newPosition, diceValue) {
-        _animateDice(diceValue, () {
-          _animateOnlineTokenMove(color, gutiIndex, newPosition);
-        });
+        // Dice animation is driven only by onDiceRolled. A move event must
+        // animate the pawn only; replaying the die here made every client
+        // roll again when any player moved.
+        _animateOnlineTokenMove(color, gutiIndex, newPosition);
       },
       onGameStatus: (status) {
         if (_isAwaitingDiceResult) {
@@ -398,13 +425,15 @@ class _LudoScreenState extends State<LudoScreen> {
         if (!mounted) return;
         setState(() {
           _isRolling = false;
+          _rollingDiceColor = null;
           _isSubmittingMove = false;
           _statusMessage = status;        });      },
       onDiceRolled: (playerId, diceValue) {
         _diceResponseTimer?.cancel();
         _diceResponseTimer = null;
         _isAwaitingDiceResult = false;
-        _animateDice(diceValue, () {
+        final rollingColor = _playerColorById[playerId] ?? _activeTurnColor;
+        _animateDice(rollingColor, diceValue, () {
           if (!mounted) return;
           if (playerId == widget.userId) {
             setState(() {
@@ -422,6 +451,21 @@ class _LudoScreenState extends State<LudoScreen> {
         });
       },
     );
+  }
+
+  Future<void> _celebrateTokenHome(String color, int index) async {
+    if (!mounted) return;
+    final tokenKey = '$color-$index';
+    setState(() {
+      _celebratingTokenKey = tokenKey;
+      _statusMessage = '🏠 ঘুঁটি ঘরে পৌঁছেছে! আবার চাল পাবেন।';
+    });
+    HapticFeedback.mediumImpact();
+    await Future.delayed(const Duration(milliseconds: 950));
+    if (!mounted) return;
+    setState(() {
+      if (_celebratingTokenKey == tokenKey) _celebratingTokenKey = null;
+    });
   }
 
   Future<void> _animateOnlineTokenMove(String color, int index, int target) async {
@@ -444,6 +488,9 @@ class _LudoScreenState extends State<LudoScreen> {
     } finally {
       _animatingTokens.remove(tokenKey);
       _visualTokenCells.remove(tokenKey);
+    }
+    if (target == maxPosition && start < maxPosition) {
+      await _celebrateTokenHome(color, index);
     }
   }
 
@@ -506,25 +553,37 @@ class _LudoScreenState extends State<LudoScreen> {
     return wasCaptured;
   }
 
-  void _animateDice(int finalValue, VoidCallback onComplete) {
+  void _animateDice(String color, int finalValue, VoidCallback onComplete) {
     _diceTimer?.cancel();
     if (!mounted) return;
-    setState(() => _isRolling = true);
+    setState(() {
+      _isRolling = true;
+      _rollingDiceColor = color;
+      _diceRollProgress = 0;
+      _hasVisibleDiceResult = false;
+    });
     var counter = 0;
-    _diceTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
+    _diceTimer = Timer.periodic(const Duration(milliseconds: 40), (timer) {
       if (!mounted) {
         timer.cancel();
         return;
       }
-      setState(() => _diceValue = Random().nextInt(6) + 1);
       counter++;
-      if (counter >= 8) {
+      setState(() {
+        _diceValue = Random().nextInt(6) + 1;
+        _diceValuesByColor[color] = _diceValue;
+        _diceRollProgress = (counter / 20).clamp(0.0, 1.0);
+      });
+      if (counter >= 20) {
         timer.cancel();
         _diceTimer = null;
         if (!mounted) return;
         setState(() {
           _diceValue = finalValue;
+          _diceValuesByColor[color] = finalValue;
+          _diceRollProgress = 1;
           _isRolling = false;
+          _hasVisibleDiceResult = true;
         });
         onComplete();
       }
@@ -541,17 +600,24 @@ class _LudoScreenState extends State<LudoScreen> {
     setState(() {
       _isAwaitingDiceResult = true;
       _isRolling = true;
+      _rollingDiceColor = _activeTurnColor;
+      _diceRollProgress = 0;
+      _hasVisibleDiceResult = false;
       _statusMessage = 'দান ঘুরছে… সার্ভারের ফলাফলের অপেক্ষা করুন।';
     });
 
     // Show an immediate rolling animation while the server decides the result.
     _diceTimer?.cancel();
-    _diceTimer = Timer.periodic(const Duration(milliseconds: 85), (timer) {
+    _diceTimer = Timer.periodic(const Duration(milliseconds: 50), (timer) {
       if (!mounted || !_isAwaitingDiceResult) {
         timer.cancel();
         return;
       }
-      setState(() => _diceValue = Random().nextInt(6) + 1);
+      setState(() {
+        _diceValue = Random().nextInt(6) + 1;
+        _diceValuesByColor[_rollingDiceColor ?? _activeTurnColor] = _diceValue;
+        _diceRollProgress = (_diceRollProgress + .13) % 1.0;
+      });
     });
 
     // Never leave the dice stuck in a loading state if the server does not reply.
@@ -563,6 +629,7 @@ class _LudoScreenState extends State<LudoScreen> {
       setState(() {
         _isAwaitingDiceResult = false;
         _isRolling = false;
+        _rollingDiceColor = null;
         _statusMessage = 'সার্ভার থেকে দান পাওয়া যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।';
       });
     });
@@ -613,7 +680,8 @@ class _LudoScreenState extends State<LudoScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF17183B), Color(0xFF0B1022), Color(0xFF15112C)],
+            colors: [Color(0xFF25265C), Color(0xFF121A3D), Color(0xFF102B3C), Color(0xFF17112F)],
+            stops: [0.0, 0.38, 0.72, 1.0],
           ),
         ),
         child: LayoutBuilder(
@@ -621,17 +689,67 @@ class _LudoScreenState extends State<LudoScreen> {
             // Use both viewport dimensions so the board grows as large as possible
             // without clipping on narrow, tall, short, or landscape displays.
             final maxBoardByWidth = min(constraints.maxWidth - 12, 548.0);
-            final maxBoardByHeight = (constraints.maxHeight - 250) / 1.24;
+            final maxBoardByHeight = (constraints.maxHeight - 330) / 1.25;
             final boardSize = min(maxBoardByWidth, maxBoardByHeight)
                 .clamp(220.0, 900.0).toDouble();
-            final diceGutter = (boardSize * .12).clamp(42.0, 62.0).toDouble();
+            final diceGutter = (boardSize * .24).clamp(92.0, 112.0).toDouble();
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(6, 8, 6, 12),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 44),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: Column(
                     children: [
+                      Row(
+                        children: [
+                          Material(
+                            color: const Color(0xFF292B55),
+                            shape: const CircleBorder(),
+                            child: IconButton(
+                              tooltip: 'ফিরে যান',
+                              onPressed: () {
+                                if (Navigator.of(context).canPop()) {
+                                  Navigator.of(context).pop();
+                                } else {
+                                  Navigator.of(context).maybePop();
+                                }
+                              },
+                              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                            ),
+                          ),
+                          const Spacer(),
+                          const Text('ULM LUDO',
+                            style: TextStyle(color: Colors.white, fontSize: 15,
+                              fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+                          const Spacer(),
+                          const SizedBox(width: 48),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF202344),
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(color: const Color(0xFF666B9B), width: 1),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.casino_rounded, color: Color(0xFFFFD77A), size: 21),
+                            const SizedBox(width: 9),
+                            Text(
+                              _hasVisibleDiceResult
+                                  ? 'সর্বশেষ দান: $_diceValue'
+                                  : (_isRolling ? 'ডাইস ঘুরছে…' : 'চাল দেওয়ার জন্য ডাইসে চাপ দিন'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white, fontSize: 15,
+                                fontWeight: FontWeight.w900),
+                            ),
+                          ],
+                        ),
+                      ),
                       if (_gameFinished) ...[
                         AnimatedScale(
                           scale: _gameFinished ? 1 : .7,
@@ -661,38 +779,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           ),
                         ),
                       ],
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: _isMyTurn
-                              ? const [Color(0xFF1C694F), Color(0xFF153D43)]
-                              : const [Color(0xFF292B55), Color(0xFF20223F)],
-                          ),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: _isMyTurn ? const Color(0xFF62E6B1) : const Color(0xFF555783),
-                            width: 1.2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: (_isMyTurn ? const Color(0xFF39D6A0) : Colors.black).withOpacity(.18),
-                              blurRadius: 18, offset: const Offset(0, 7),
-                            ),
-                          ],
-                        ),
-                        child: Row(children: [
-                          Icon(_isMyTurn ? Icons.sports_esports_rounded : Icons.hourglass_top_rounded,
-                            color: _isMyTurn ? const Color(0xFF8CFFD0) : const Color(0xFFFFD77A), size: 22),
-                          const SizedBox(width: 11),
-                          Expanded(child: Text(_statusMessage,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700))),
-                        ]),
-                      ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 2),
                       SizedBox(
                         width: boardSize,
                         height: boardSize + diceGutter * 2,
@@ -739,10 +826,10 @@ class _LudoScreenState extends State<LudoScreen> {
                             // two above the board and two below it. The side gutters
                             // remain clear, and no die overlaps the playable grid.
                             Positioned(
-                              left: 0, right: 0, top: 0,
+                              left: boardSize * .16, right: boardSize * .16, top: 0,
                               height: diceGutter,
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
                                   _buildCornerDice('green', diceGutter),
@@ -751,10 +838,10 @@ class _LudoScreenState extends State<LudoScreen> {
                               ),
                             ),
                             Positioned(
-                              left: 0, right: 0, bottom: 0,
+                              left: boardSize * .16, right: boardSize * .16, bottom: 0,
                               height: diceGutter,
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
                                   _buildCornerDice('blue', diceGutter),
@@ -765,41 +852,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF242348).withOpacity(.92),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFF7163B8).withOpacity(.55)),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _isRolling ? Icons.casino_rounded : Icons.sports_esports_rounded,
-                              color: const Color(0xFFFFD77A),
-                              size: 20,                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _statusMessage,
-                                textAlign: TextAlign.center,                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              _isRolling ? '…' : _getDiceIcon(_diceValue),
-                              style: const TextStyle(color: Color(0xFFFFE6A5), fontSize: 24),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 46),
                       Text('ULM LUDO  •  ONLINE MATCH',
                         style: TextStyle(color: Colors.white.withOpacity(.35), fontSize: 10,
                           letterSpacing: 1.8, fontWeight: FontWeight.w800)),
@@ -951,6 +1004,7 @@ class _LudoScreenState extends State<LudoScreen> {
 
   Widget _buildCornerDice(String color, double cellSize) {
     final isCurrentPlayer = colorsList.contains(color) && color == _activeTurnColor;
+    final isThisDiceRolling = _isRolling && _rollingDiceColor == color;
     final isEnabled = isCurrentPlayer &&
         _isMyTurn &&
         !_isRolling &&
@@ -958,103 +1012,242 @@ class _LudoScreenState extends State<LudoScreen> {
         !_isAwaitingDiceResult &&
         !_gameFinished;
     final accent = _colorFor(color);
-    final phase = _yardAnimationPhase * (_isRolling ? 3.2 : 1.0);
-    final size = cellSize * 1.18;
+    final size = max(22.0, cellSize * .52);
+    final progress = isThisDiceRolling ? _diceRollProgress : 0.0;
+    final shownValue = _diceValuesByColor[color] ?? 1;
+    final settledValue = isThisDiceRolling ? shownValue : (_hasVisibleDiceResult && isCurrentPlayer ? _diceValue : shownValue);
 
-    return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: isEnabled ? _handleDiceRoll : null,
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 220),
-          opacity: isCurrentPlayer ? 1 : .62,
-          child: Transform.translate(
-            offset: isCurrentPlayer
-                ? Offset(sin(phase * 1.15) * size * .07,
-                    cos(phase * 1.35) * cellSize * .07)
-                : Offset.zero,
-            child: Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, .0022)
-                ..rotateX(isCurrentPlayer ? sin(phase) * .24 : -.10)
-                ..rotateY(isCurrentPlayer ? cos(phase * .86) * .28 : .10)
-                ..rotateZ(isCurrentPlayer ? sin(phase * .55) * .07 : 0),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
+    Widget face(int value, {double shade = 0}) {
+      const pipLayout = <int, List<Offset>>{
+        1: [Offset(.5, .5)],
+        2: [Offset(.73, .27), Offset(.27, .73)],
+        3: [Offset(.73, .27), Offset(.5, .5), Offset(.27, .73)],
+        4: [Offset(.27, .27), Offset(.73, .27), Offset(.27, .73), Offset(.73, .73)],
+        5: [Offset(.27, .27), Offset(.73, .27), Offset(.5, .5), Offset(.27, .73), Offset(.73, .73)],
+        6: [Offset(.27, .25), Offset(.27, .5), Offset(.27, .75), Offset(.73, .25), Offset(.73, .5), Offset(.73, .75)],
+      };
+      final faceColor = Color.lerp(Colors.white, accent, .10 + shade * .24)!;
+      final pipSize = size * .165;
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * .19),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(faceColor, Colors.white, .22)!,
+              faceColor,
+              Color.lerp(faceColor, Colors.black, .13 + shade * .12)!,
+            ],
+          ),
+          border: Border.all(
+            color: Color.lerp(Colors.white, accent, .28)!,
+            width: max(1.0, size * .025),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(.22 + shade * .12),
+              blurRadius: size * .10,
+              offset: Offset(size * .025, size * .045),
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: size * .07,
+              left: size * .11,
+              width: size * .30,
+              height: size * .075,
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(size * .24),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: isCurrentPlayer
-                        ? const [Color(0xFFFFFFFF), Color(0xFFE9E4FF), Color(0xFFB7A9F0)]
-                        : const [Color(0xFFE7E8EF), Color(0xFFB9BBC8), Color(0xFF85899B)],
-                  ),
-                  border: Border.all(
-                    color: isCurrentPlayer ? Colors.white : Colors.white70,
-                    width: isCurrentPlayer ? 2 : 1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(.48),
-                      blurRadius: isCurrentPlayer ? 10 : 5,
-                      offset: Offset(0, size * .18),
-                    ),
-                    if (isCurrentPlayer)
-                      BoxShadow(
-                        color: accent.withOpacity(_isRolling ? .78 : .48),
-                        blurRadius: _isRolling ? 22 : 13,
-                        spreadRadius: _isRolling ? 2 : 0,
-                      ),
-                  ],
+                  color: Colors.white.withOpacity(.72),
+                  borderRadius: BorderRadius.circular(size),
                 ),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      top: size * .10,
-                      left: size * .13,
-                      child: Container(
-                        width: size * .28,
-                        height: size * .12,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(.82),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
+              ),
+            ),
+            for (final point in pipLayout[value]!)
+              Positioned(
+                left: point.dx * size - pipSize / 2,
+                top: point.dy * size - pipSize / 2,
+                child: Container(
+                  width: pipSize,
+                  height: pipSize,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFF28243A),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(.20),
+                        blurRadius: pipSize * .18,
+                        offset: Offset(0, pipSize * .10),
                       ),
-                    ),
-                    Center(
-                      child: Text(
-                        _getDiceIcon(isCurrentPlayer ? _diceValue : 1),
-                        style: TextStyle(
-                          fontSize: size * .66,
-                          height: 1,
-                          color: const Color(0xFF302653),
-                          shadows: const [
-                            Shadow(color: Color(0x558078A8), blurRadius: 3, offset: Offset(1, 2)),
-                          ],
-                        ),
+                      const BoxShadow(
+                        color: Colors.white24,
+                        blurRadius: 1,
+                        offset: Offset(-.5, -.5),
                       ),
-                    ),
-                    if (isCurrentPlayer)
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final restingX = 0.0;
+    final restingY = 0.0;
+    final rollX = isThisDiceRolling ? sin(progress * 2 * pi) * 2.2 : 0.0;
+    final rollY = isThisDiceRolling ? cos(progress * 2 * pi) * 2.2 : 0.0;
+    final rollZ = isThisDiceRolling ? progress * 2 * pi : 0.0;
+
+    return SizedBox(
+      width: max(68.0, size * 1.30),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          AnimatedOpacity(
+            duration: const Duration(milliseconds: 180),
+            opacity: isCurrentPlayer ? 1 : .48,
+            child: Transform.translate(
+              offset: isCurrentPlayer && !isThisDiceRolling
+                  ? Offset(sin(_yardAnimationPhase) * size * .035, 0)
+                  : Offset.zero,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: isEnabled ? _handleDiceRoll : null,
+                child: Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, .0018)
+                  ..rotateX(restingX + rollX)
+                  ..rotateY(restingY + rollY)
+                  ..rotateZ(rollZ),
+                child: SizedBox(
+                  width: size,
+                  height: size,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
                       Positioned(
-                        right: 2,
-                        bottom: 2,
+                        left: size * .08,
+                        top: size * .09,
                         child: Container(
-                          width: size * .19,
-                          height: size * .19,
+                          width: size * .88,
+                          height: size * .88,
                           decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: accent,
-                            border: Border.all(color: Colors.white, width: 1),
+                            borderRadius: BorderRadius.circular(size * .20),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color.lerp(accent, Colors.black, .28)!,
+                                Color.lerp(accent, Colors.black, .58)!,
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                  ],
+                      Align(
+                        alignment: Alignment.topLeft,
+                        child: face(settledValue),
+                      ),
+                      Positioned(
+                        right: size * .04,
+                        bottom: size * .025,
+                        child: Container(
+                          width: size * .10,
+                          height: size * .78,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(size * .06),
+                            gradient: LinearGradient(
+                              colors: [
+                                Color.lerp(accent, Colors.white, .12)!,
+                                Color.lerp(accent, Colors.black, .42)!,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 ),
               ),
             ),
           ),
-        ),
+          const SizedBox(height: 3),
+          SizedBox(
+            width: 68,
+            height: 23,
+            child: ElevatedButton(
+              onPressed: isEnabled ? _handleDiceRoll : null,
+              style: ElevatedButton.styleFrom(
+                elevation: isEnabled ? 5 : 0,
+                padding: EdgeInsets.zero,
+                backgroundColor: isEnabled
+                    ? Color.lerp(accent, Colors.white, .12)
+                    : (isCurrentPlayer ? const Color(0xFF315C53) : const Color(0xFF34364D)),
+                disabledBackgroundColor:
+                    isCurrentPlayer ? const Color(0xFF315C53) : const Color(0xFF34364D),
+                foregroundColor: Colors.white,
+                disabledForegroundColor: Colors.white70,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: BorderSide(
+                    color: isCurrentPlayer ? Colors.white70 : Colors.white24,
+                    width: 1,
+                  ),
+                ),
+              ),
+              child: Text(
+                isThisDiceRolling
+                    ? 'ROLLING'
+                    : (isEnabled ? 'ROLL' : (isCurrentPlayer && _hasRolledDice ? 'DONE' : 'WAIT')),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: .8,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Container(
+            constraints: const BoxConstraints(minWidth: 68, minHeight: 20),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            decoration: BoxDecoration(
+              color: isCurrentPlayer
+                  ? const Color(0xFF102B26)
+                  : const Color(0xFF252741),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: isCurrentPlayer ? const Color(0xFF67E8B6) : Colors.white24,
+                width: .8,
+              ),
+            ),
+            child: Text(
+              isCurrentPlayer
+                  ? (isThisDiceRolling
+                      ? 'ঘুরছে...'
+                      : (_hasVisibleDiceResult ? 'দান: $settledValue' : 'আপনার ডাইস'))
+                  : 'অপেক্ষা করুন',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: isCurrentPlayer ? const Color(0xFF9CFFD7) : Colors.white60,
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1103,13 +1296,13 @@ class _LudoScreenState extends State<LudoScreen> {
                   onTap: () => _onGutiTap(color, i),
                   child: Center(
                     child: AnimatedScale(
-                      scale: canTap ? 1.12 : 1.0,
+                      scale: _celebratingTokenKey == '$color-$i' ? 1.42 : (canTap ? 1.12 : 1.0),
                       duration: const Duration(milliseconds: 180),
                       curve: Curves.easeOutBack,
                       child: _build3DGuti(
                         _colorFor(color),
                         size: tokenSize,
-                        enableGlow: canTap,
+                        enableGlow: canTap || _celebratingTokenKey == '$color-$i',
                       ),
                     ),
                   ),
