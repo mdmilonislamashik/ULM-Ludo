@@ -587,8 +587,8 @@ class _LudoScreenState extends State<LudoScreen> {
                             child: Stack(alignment: Alignment.center, children: [
                               Positioned(top: 8, left: 12, child: Icon(Icons.auto_awesome, color: Colors.white.withOpacity(.65), size: 24)),
                               Positioned(top: 12, right: 16, child: Icon(Icons.stars_rounded, color: Colors.white.withOpacity(.7), size: 27)),
-                              const Column(mainAxisSize: MainAxisSize.min, children: [
-                                Icon(Icons.workspace_premium_rounded, color: Color(0xFF7B3E08), size: 54),
+                              Column(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.workspace_premium_rounded, color: Color(0xFF7B3E08), size: 54),
                                 SizedBox(height: 5),
                                 Text('CHAMPION', style: TextStyle(color: Color(0xFF7B3E08), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 3)),
                                 Text(_statusMessage, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF512B0A), fontSize: 15, fontWeight: FontWeight.w900)),
