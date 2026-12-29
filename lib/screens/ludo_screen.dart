@@ -515,7 +515,7 @@ class _LudoScreenState extends State<LudoScreen> {
       _diceRollProgress = 0;
     });
     var counter = 0;
-    _diceTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
+    _diceTimer = Timer.periodic(const Duration(milliseconds: 40), (timer) {
       if (!mounted) {
         timer.cancel();
         return;
@@ -523,9 +523,9 @@ class _LudoScreenState extends State<LudoScreen> {
       counter++;
       setState(() {
         _diceValue = Random().nextInt(6) + 1;
-        _diceRollProgress = (counter / 8).clamp(0.0, 1.0);
+        _diceRollProgress = (counter / 20).clamp(0.0, 1.0);
       });
-      if (counter >= 8) {
+      if (counter >= 20) {
         timer.cancel();
         _diceTimer = null;
         if (!mounted) return;
@@ -555,7 +555,7 @@ class _LudoScreenState extends State<LudoScreen> {
 
     // Show an immediate rolling animation while the server decides the result.
     _diceTimer?.cancel();
-    _diceTimer = Timer.periodic(const Duration(milliseconds: 85), (timer) {
+    _diceTimer = Timer.periodic(const Duration(milliseconds: 50), (timer) {
       if (!mounted || !_isAwaitingDiceResult) {
         timer.cancel();
         return;
@@ -1062,9 +1062,9 @@ class _LudoScreenState extends State<LudoScreen> {
 
     Widget positionedFace(int value, {double shade = 0, double rx = 0, double ry = 0}) {
       final transform = Matrix4.identity()
-        ..translate(0.0, 0.0, size / 2)
         ..rotateX(rx)
-        ..rotateY(ry);
+        ..rotateY(ry)
+        ..translate(0.0, 0.0, size / 2);
       return Transform(
         alignment: Alignment.center,
         transform: transform,
