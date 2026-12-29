@@ -667,17 +667,67 @@ class _LudoScreenState extends State<LudoScreen> {
             // Use both viewport dimensions so the board grows as large as possible
             // without clipping on narrow, tall, short, or landscape displays.
             final maxBoardByWidth = min(constraints.maxWidth - 12, 548.0);
-            final maxBoardByHeight = (constraints.maxHeight - 250) / 1.40;
+            final maxBoardByHeight = (constraints.maxHeight - 360) / 1.40;
             final boardSize = min(maxBoardByWidth, maxBoardByHeight)
                 .clamp(220.0, 900.0).toDouble();
-            final diceGutter = (boardSize * .145).clamp(70.0, 86.0).toDouble();
+            final diceGutter = (boardSize * .19).clamp(82.0, 102.0).toDouble();
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(6, 8, 6, 12),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 30),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: Column(
                     children: [
+                      Row(
+                        children: [
+                          Material(
+                            color: const Color(0xFF292B55),
+                            shape: const CircleBorder(),
+                            child: IconButton(
+                              tooltip: 'ফিরে যান',
+                              onPressed: () {
+                                if (Navigator.of(context).canPop()) {
+                                  Navigator.of(context).pop();
+                                } else {
+                                  Navigator.of(context).maybePop();
+                                }
+                              },
+                              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                            ),
+                          ),
+                          const Spacer(),
+                          const Text('ULM LUDO',
+                            style: TextStyle(color: Colors.white, fontSize: 15,
+                              fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+                          const Spacer(),
+                          const SizedBox(width: 48),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF202344),
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(color: const Color(0xFF666B9B), width: 1),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.casino_rounded, color: Color(0xFFFFD77A), size: 21),
+                            const SizedBox(width: 9),
+                            Text(
+                              _hasVisibleDiceResult
+                                  ? 'সর্বশেষ দান: ${_diceValuesByColor[_activeTurnColor] ?? _diceValue}'
+                                  : (_isRolling ? 'ডাইস ঘুরছে…' : 'চাল দেওয়ার জন্য ডাইসে চাপ দিন'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white, fontSize: 15,
+                                fontWeight: FontWeight.w900),
+                            ),
+                          ],
+                        ),
+                      ),
                       if (_gameFinished) ...[
                         AnimatedScale(
                           scale: _gameFinished ? 1 : .7,
@@ -780,8 +830,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 18),
                       Text('ULM LUDO  •  ONLINE MATCH',
                         style: TextStyle(color: Colors.white.withOpacity(.35), fontSize: 10,
                           letterSpacing: 1.8, fontWeight: FontWeight.w800)),
@@ -1043,8 +1092,8 @@ class _LudoScreenState extends State<LudoScreen> {
       );
     }
 
-    final restingX = isCurrentPlayer ? -.075 : -.055;
-    final restingY = isCurrentPlayer ? .075 : .055;
+    final restingX = isCurrentPlayer ? -.035 : -.025;
+    final restingY = isCurrentPlayer ? .035 : .025;
     final rollX = isThisDiceRolling ? progress * 6 * pi : 0.0;
     final rollY = isThisDiceRolling ? progress * 8 * pi : 0.0;
     final rollZ = isThisDiceRolling ? progress * 4 * pi : 0.0;
