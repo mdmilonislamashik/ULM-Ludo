@@ -53,6 +53,7 @@ class _LudoScreenState extends State<LudoScreen> {
   bool _isMyTurn = false;
   bool _isRolling = false;
   double _diceRollProgress = 0;
+  bool _hasVisibleDiceResult = false;
   bool _hasRolledDice = false;
   bool _isAwaitingDiceResult = false;
   Timer? _diceResponseTimer;
@@ -376,6 +377,7 @@ class _LudoScreenState extends State<LudoScreen> {
         _isAwaitingDiceResult = false;
         setState(() {
           _isRolling = false;
+          _hasVisibleDiceResult = false;
           _isMyTurn = isMyTurn;
           _hasRolledDice = false;
           _statusMessage = isMyTurn
@@ -513,6 +515,7 @@ class _LudoScreenState extends State<LudoScreen> {
     setState(() {
       _isRolling = true;
       _diceRollProgress = 0;
+      _hasVisibleDiceResult = false;
     });
     var counter = 0;
     _diceTimer = Timer.periodic(const Duration(milliseconds: 40), (timer) {
@@ -533,6 +536,7 @@ class _LudoScreenState extends State<LudoScreen> {
           _diceValue = finalValue;
           _diceRollProgress = 1;
           _isRolling = false;
+          _hasVisibleDiceResult = true;
         });
         onComplete();
       }
@@ -550,6 +554,7 @@ class _LudoScreenState extends State<LudoScreen> {
       _isAwaitingDiceResult = true;
       _isRolling = true;
       _diceRollProgress = 0;
+      _hasVisibleDiceResult = false;
       _statusMessage = 'দান ঘুরছে… সার্ভারের ফলাফলের অপেক্ষা করুন।';
     });
 
@@ -971,7 +976,7 @@ class _LudoScreenState extends State<LudoScreen> {
         !_isAwaitingDiceResult &&
         !_gameFinished;
     final accent = _colorFor(color);
-    final size = cellSize * .50;
+    final size = cellSize * .46;
     final progress = isThisDiceRolling ? _diceRollProgress : 0.0;
     final shownValue = isCurrentPlayer ? _diceValue : 1;
 
@@ -1172,7 +1177,7 @@ class _LudoScreenState extends State<LudoScreen> {
               isCurrentPlayer
                   ? (isThisDiceRolling
                       ? 'ঘুরছে...'
-                      : (_hasRolledDice ? 'ফলাফল: $shownValue' : 'আপনার ডাইস'))
+                      : (_hasVisibleDiceResult ? 'ফলাফল: $shownValue' : 'আপনার ডাইস'))
                   : 'অপেক্ষা করুন',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
