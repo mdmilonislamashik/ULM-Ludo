@@ -166,21 +166,23 @@ class SocketService {
     }
   }
 
-  void createRoom(String userId, int totalPlayers) {
+  void createRoom(String userId, int totalPlayers, {String preferredColor = 'blue'}) {
     _lastUserId = userId;
     _lastRoomCode = null;
     _emitWhenConnected('createRoom', {
       'userId': userId,
       'totalPlayers': totalPlayers,
+      'preferredColor': preferredColor,
     });
   }
 
-  void joinRoom(String userId, String roomCode) {
+  void joinRoom(String userId, String roomCode, {String preferredColor = 'blue'}) {
     _lastUserId = userId;
     _lastRoomCode = roomCode;
     _emitWhenConnected('joinRoom', {
       'userId': userId,
       'roomCode': roomCode,
+      'preferredColor': preferredColor,
     });
   }
 
