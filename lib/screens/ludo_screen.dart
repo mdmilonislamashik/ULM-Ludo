@@ -93,8 +93,11 @@ class _LudoScreenState extends State<LudoScreen> {
     final sixStreak = _consecutiveSixesByTurn[_currentTurnIndex] ?? 0;
     if (value == 6 && sixStreak >= 2) {
       _consecutiveSixesByTurn[_currentTurnIndex] = 0;
-      setState(() => _statusMessage = 'পরপর তিনবার ছক্কা! এই পালাটি বাতিল।');
-      _aiTimer = Timer(const Duration(milliseconds: 700), _advanceLocalTurn);
+      _animateDice(value, () {
+        if (!mounted) return;
+        setState(() => _statusMessage = 'পরপর তিনবার ছক্কা! এই পালাটি বাতিল।');
+        _aiTimer = Timer(const Duration(milliseconds: 700), _advanceLocalTurn);
+      });
       return;
     }
     _consecutiveSixesByTurn[_currentTurnIndex] = value == 6 ? sixStreak + 1 : 0;
@@ -145,8 +148,11 @@ class _LudoScreenState extends State<LudoScreen> {
     final sixStreak = _consecutiveSixesByTurn[_currentTurnIndex] ?? 0;
     if (value == 6 && sixStreak >= 2) {
       _consecutiveSixesByTurn[_currentTurnIndex] = 0;
-      setState(() => _statusMessage = 'পরপর তিনবার ছক্কা! কম্পিউটারের পালা বাতিল।');
-      _aiTimer = Timer(const Duration(milliseconds: 650), _advanceLocalTurn);
+      _animateDice(value, () {
+        if (!mounted) return;
+        setState(() => _statusMessage = 'পরপর তিনবার ছক্কা! কম্পিউটারের পালা বাতিল।');
+        _aiTimer = Timer(const Duration(milliseconds: 650), _advanceLocalTurn);
+      });
       return;
     }
     _consecutiveSixesByTurn[_currentTurnIndex] = value == 6 ? sixStreak + 1 : 0;
