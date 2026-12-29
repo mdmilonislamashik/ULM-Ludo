@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/socket_service.dart';
 
 class LudoScreen extends StatefulWidget {
@@ -172,7 +173,9 @@ class _LudoScreenState extends State<LudoScreen> {
       _gutiPositions[color]![index] = nextPos;
       _statusMessage = '${color.toUpperCase()} ঘুঁটি চালেছে।';
     });
-    _checkGutiCut(color, nextPos);
+    final wasCaptured = _checkGutiCut(color, nextPos);
+    HapticFeedback.lightImpact();
+    if (wasCaptured) HapticFeedback.mediumImpact();
 
     if (_gutiPositions[color]!.every((position) => position == maxPosition)) {
       setState(() {
@@ -292,11 +295,12 @@ class _LudoScreenState extends State<LudoScreen> {
 
   // ⚔️ ঘুঁটি কাটার লজিক (লুডু কিং স্টাইল)
 
-  void _checkGutiCut(String movingColor, int targetProgress) {
-    if (targetProgress < 1 || targetProgress > 51) return;
+  bool _checkGutiCut(String movingColor, int targetProgress) {
+    if (targetProgress < 1 || targetProgress > 51) return false;
     final targetTrack = (_startOffsets[movingColor]! + targetProgress - 1) % 52;
     const safeZones = [0,8,13,21,26,34,39,47];
-    if (safeZones.contains(targetTrack)) return;
+    if (safeZones.contains(targetTrack)) return false;
+    var wasCaptured = false;
     for (final entry in _gutiPositions.entries) {
       if (entry.key == movingColor) continue;
       for (var i = 0; i < 4; i++) {
@@ -305,10 +309,12 @@ class _LudoScreenState extends State<LudoScreen> {
         final otherTrack = (_startOffsets[entry.key]! + progress - 1) % 52;
         if (otherTrack == targetTrack) {
           entry.value[i] = 0;
+          wasCaptured = true;
           _statusMessage = '💥 ' + entry.key.toUpperCase() + ' এর ঘুঁটি কাটা গেছে!';
         }
       }
     }
+    return wasCaptured;
   }
 
   void _animateDice(int finalValue, VoidCallback onComplete) {
@@ -655,60 +661,137 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   Widget _buildLudoGrid() {
-    final tokenAt = <String, List<String>>{};
-    for (final color in colorsList) {
-      if (color == 'green' && _selectedTotalPlayers < 3) continue;
-      if (color == 'yellow' && _selectedTotalPlayers < 4) continue;
-      for (var i = 0; i < 4; i++) {
-        final cell = _cellForToken(color, _gutiPositions[color]![i], i);
-        final key = cell[0].toString() + ':' + cell[1].toString();
-        (tokenAt[key] ??= <String>[]).add(color + ':' + i.toString());
-      }
-    }
-    return GridView.builder(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      itemCount: 225,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 15),
-      itemBuilder: (context, index) {
-        final row = index ~/ 15, col = index % 15;
-        final key = row.toString() + ':' + col.toString();
-        Color bg = Colors.white;
-        if (row < 6 && col < 6) bg = const Color(0xFFE4F5EA);
-        if (row < 6 && col > 8) bg = const Color(0xFFFFF5D6);
-        if (row > 8 && col < 6) bg = const Color(0xFFE1F0FF);
-        if (row > 8 && col > 8) bg = const Color(0xFFFFE5E5);
-        final trackIndex = _trackCells.indexWhere((p) => p[0] == row && p[1] == col);
-        if (trackIndex >= 0) {
-          bg = const Color(0xFFFAFAFA);
-          if ([0,8,13,21,26,34,39,47].contains(trackIndex)) bg = const Color(0xFFFFF1B8);
-        }
-        for (final lane in _homeLanes.entries) {
-          if (lane.value.any((p) => p[0] == row && p[1] == col)) {
-            bg = _colorFor(lane.key).withOpacity( .28);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cellSize = constraints.maxWidth / 15;
+        final tokenSize = (cellSize * .70).clamp(12.0, 24.0);
+        final visibleTokens = <Widget>[];
+
+        for (final color in colorsList) {
+          if (color == 'green' && _selectedTotalPlayers < 3) continue;
+          if (color == 'yellow' && _selectedTotalPlayers < 4) continue;
+
+          for (var i = 0; i < 4; i++) {
+            final position = _gutiPositions[color]![i];
+            final cell = _cellForToken(color, position, i);
+            final canTap = _isMyTurn &&
+                _hasRolledDice &&
+                color == myColor &&
+                _isGutiMovable(color, i, _diceValue);
+            // Slight offsets keep stacked tokens individually visible and tappable.
+            const offsets = <Offset>[
+              Offset(-.16, -.16),
+              Offset(.16, -.16),
+              Offset(-.16, .16),
+              Offset(.16, .16),
+            ];
+            final offset = offsets[i];
+            final left = (cell[1] + .5 + offset.dx) * cellSize - tokenSize / 2;
+            final top = (cell[0] + .5 + offset.dy) * cellSize - tokenSize / 2;
+
+            visibleTokens.add(
+              AnimatedPositioned(
+                key: ValueKey<String>('token-$color-$i'),
+                duration: const Duration(milliseconds: 460),
+                curve: Curves.easeInOutCubic,
+                left: left,
+                top: top,
+                width: tokenSize,
+                height: tokenSize,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _onGutiTap(color, i),
+                  child: Center(
+                    child: AnimatedScale(
+                      scale: canTap ? 1.12 : 1.0,
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutBack,
+                      child: _build3DGuti(
+                        _colorFor(color),
+                        size: tokenSize,
+                        enableGlow: canTap,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
           }
         }
-        if (row >= 6 && row <= 8 && col >= 6 && col <= 8) bg = const Color(0xFFFFF0C2);
-        final tokenWidgets = <Widget>[];
-        for (final id in tokenAt[key] ?? const <String>[]) {
-          final parts = id.split(':');
-          final color = parts[0], tokenIndex = int.parse(parts[1]);
-          final canTap = _isMyTurn && _hasRolledDice && color == myColor &&
-              _isGutiMovable(color, tokenIndex, _diceValue);
-          tokenWidgets.add(GestureDetector(
-            onTap: () => _onGutiTap(color, tokenIndex),
-            child: _build3DGuti(_colorFor(color), size: 17, enableGlow: canTap),
-          ));
-        }
-        return Container(
-          margin: const EdgeInsets.all(.35),
-          decoration: BoxDecoration(color: bg, border: Border.all(color: const Color(0xFFD5D8DE), width: .45)),
-          child: Stack(alignment: Alignment.center, children: [
-            if (trackIndex >= 0 && [0,13,26,39].contains(trackIndex))
-              Icon(Icons.play_arrow_rounded, size: 13, color: Colors.black.withOpacity( .28)),
-            if (tokenWidgets.isNotEmpty) Wrap(alignment: WrapAlignment.center, children: tokenWidgets),
-            if (row == 7 && col == 7) const Icon(Icons.emoji_events_rounded, color: Color(0xFFE9A400), size: 22),
-          ]),
+
+        return Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            Positioned.fill(
+              child: GridView.builder(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                itemCount: 225,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 15,
+                ),
+                itemBuilder: (context, index) {
+                  final row = index ~/ 15;
+                  final col = index % 15;
+                  Color bg = Colors.white;
+                  if (row < 6 && col < 6) bg = const Color(0xFFE4F5EA);
+                  if (row < 6 && col > 8) bg = const Color(0xFFFFF5D6);
+                  if (row > 8 && col < 6) bg = const Color(0xFFE1F0FF);
+                  if (row > 8 && col > 8) bg = const Color(0xFFFFE5E5);
+
+                  final trackIndex = _trackCells.indexWhere(
+                    (point) => point[0] == row && point[1] == col,
+                  );
+                  if (trackIndex >= 0) {
+                    bg = const Color(0xFFFAFAFA);
+                    if ([0, 8, 13, 21, 26, 34, 39, 47].contains(trackIndex)) {
+                      bg = const Color(0xFFFFF1B8);
+                    }
+                  }
+                  for (final lane in _homeLanes.entries) {
+                    if (lane.value.any(
+                      (point) => point[0] == row && point[1] == col,
+                    )) {
+                      bg = _colorFor(lane.key).withOpacity(.28);
+                    }
+                  }
+                  if (row >= 6 && row <= 8 && col >= 6 && col <= 8) {
+                    bg = const Color(0xFFFFF0C2);
+                  }
+
+                  return Container(
+                    margin: const EdgeInsets.all(.35),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      border: Border.all(
+                        color: const Color(0xFFD5D8DE),
+                        width: .45,
+                      ),
+                    ),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        if (trackIndex >= 0 &&
+                            [0, 13, 26, 39].contains(trackIndex))
+                          Icon(
+                            Icons.play_arrow_rounded,
+                            size: 13,
+                            color: Colors.black.withOpacity(.28),
+                          ),
+                        if (row == 7 && col == 7)
+                          const Icon(
+                            Icons.emoji_events_rounded,
+                            color: Color(0xFFE9A400),
+                            size: 22,
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            ...visibleTokens,
+          ],
         );
       },
     );
