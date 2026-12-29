@@ -21,6 +21,15 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedBots = 1;
   String _selectedHomeColor = 'blue';
   String _selectedBoardTheme = 'royal';
+  String _opponentCorner = 'auto';
+
+  String _oppositeCorner(String color) => const {'blue':'yellow','yellow':'blue','green':'red','red':'green'}[color]!;
+
+  List<String> _computerSeatColors() {
+    final opponent = _opponentCorner == 'auto' ? _oppositeCorner(_selectedHomeColor) : _opponentCorner;
+    final remaining = ['green','yellow','blue','red'].where((c) => c != _selectedHomeColor && c != opponent);
+    return [_selectedHomeColor, opponent, ...remaining];
+  }
   bool _isConnecting = false;
   bool _hasNavigated = false;
   Timer? _connectionTimeout;
@@ -55,6 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
         isComputerMode: true,
         preferredColor: _selectedHomeColor,
         boardTheme: _selectedBoardTheme,
+        playerColors: _computerSeatColors(),
       ),
     ));
   }
@@ -309,6 +319,28 @@ class _HomeScreenState extends State<HomeScreen> {
                               value: value, child: Text('$value জন কম্পিউটার'),
                             )).toList(),
                             onChanged: (value) => setState(() => _selectedBots = value ?? 1),
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<String>(
+                            value: _opponentCorner,
+                            dropdownColor: const Color(0xFF202247),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                            decoration: _fieldDecoration('প্রথম কম্পিউটারের কর্নার', Icons.swap_horiz_rounded),
+                            items: [
+                              const DropdownMenuItem(value: 'auto', child: Text('অটোমেটিক বিপরীত কর্নার')),
+                              ...['blue','red','green','yellow'].where((c) => c != _selectedHomeColor).map((c) =>
+                                DropdownMenuItem(value: c, child: Text({'blue':'নীল কর্নার','red':'লাল কর্নার','green':'সবুজ কর্নার','yellow':'হলুদ কর্নার'}[c]!))),
+                            ],
+                            onChanged: (value) => setState(() => _opponentCorner = value ?? 'auto'),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(_opponentCorner == 'auto'
+                            ? 'আপনার কর্নার: $_selectedHomeColor • প্রথম AI থাকবে ঠিক বিপরীত কর্নারে।'
+                            : 'প্রথম AI-এর কর্নার আপনি নিজে নির্বাচন করেছেন। বাকি AI-রা অবশিষ্ট কর্নারে বসবে।',
+                            style: const TextStyle(color: Color(0xFFB8B7D5), fontSize: 11)),
+                          const SizedBox(height: 12),
+                          _ComputerCornerPreview(
+                            seatColors: _computerSeatColors().take(_selectedBots + 1).toList(),
                           ),
                           const SizedBox(height: 12),
                           SizedBox(
@@ -567,6 +599,89 @@ class _HomeCustomizer extends StatelessWidget {
                 if(selected)const Icon(Icons.check,color:Colors.white,size:15),
               ])));
         }).toList()),
+      ]),
+    );
+  }
+}
+
+
+class _ComputerCornerPreview extends StatelessWidget {
+  final List<String> seatColors;
+  const _ComputerCornerPreview({required this.seatColors});
+
+  static const _names = <String, String>{
+    'green': 'সবুজ', 'yellow': 'হলুদ', 'blue': 'নীল', 'red': 'লাল',
+  };
+  static const _colors = <String, Color>{
+    'green': Color(0xFF18A66A), 'yellow': Color(0xFFF2BD32),
+    'blue': Color(0xFF278BE8), 'red': Color(0xFFE64B54),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    const cornerByCell = <int, String>{0:'green', 2:'yellow', 6:'blue', 8:'red'};
+    final seats = <String, String>{};
+    for (var i = 0; i < seatColors.length; i++) {
+      seats[seatColors[i]] = i == 0 ? 'আপনি' : 'AI $i';
+    }
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF171936),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF5C528D)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('বোর্ডে খেলোয়াড়দের অবস্থান',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+        const SizedBox(height: 9),
+        AspectRatio(
+          aspectRatio: 1.8,
+          child: GridView.count(
+            crossAxisCount: 3,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            mainAxisSpacing: 5,
+            crossAxisSpacing: 5,
+            children: List.generate(9, (index) {
+              final colorName = cornerByCell[index];
+              if (colorName == null) {
+                return Container(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft, end: Alignment.bottomRight,
+                      colors: [Color(0xFF51447D), Color(0xFF292447)]),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFF8B7AC8).withOpacity(.6)),
+                  ),
+                  child: index == 4
+                    ? const Center(child: Icon(Icons.casino_rounded, color: Color(0xFFFFD77A), size: 25))
+                    : const SizedBox.shrink(),
+                );
+              }
+              final accent = _colors[colorName]!;
+              final role = seats[colorName];
+              return Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    colors: [Color.lerp(accent, Colors.white, .18)!, accent, Color.lerp(accent, Colors.black, .28)!]),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: role == null ? Colors.white24 : Colors.white, width: role == null ? 1 : 1.7),
+                  boxShadow: [BoxShadow(color: accent.withOpacity(.25), blurRadius: 7, offset: const Offset(0, 3))],
+                ),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(role == 'আপনি' ? Icons.person_rounded : role != null ? Icons.smart_toy_rounded : Icons.home_rounded,
+                    color: Colors.white, size: 17),
+                  const SizedBox(height: 2),
+                  Text(role ?? _names[colorName]!, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+                ]),
+              );
+            }),
+          ),
+        ),
+        const SizedBox(height: 5),
+        const Text('কোণাগুলোতে আপনার ও AI-এর আসন দেখানো হচ্ছে।',
+          style: TextStyle(color: Color(0xFFB8B7D5), fontSize: 10)),
       ]),
     );
   }
