@@ -12,6 +12,7 @@ class LudoScreen extends StatefulWidget {
   final bool isComputerMode;
   final String preferredColor;
   final String boardTheme;
+  final List<String>? playerColors;
 
   const LudoScreen({
     super.key,
@@ -22,6 +23,7 @@ class LudoScreen extends StatefulWidget {
     this.isComputerMode = false,
     this.preferredColor = 'blue',
     this.boardTheme = 'royal',
+    this.playerColors,
   });
 
   @override
@@ -72,7 +74,7 @@ class _LudoScreenState extends State<LudoScreen> {
     });
 
     _selectedTotalPlayers = widget.totalPlayers;
-    colorsList = [widget.preferredColor, ...['blue', 'red', 'green', 'yellow'].where((color) => color != widget.preferredColor)];
+    colorsList = widget.playerColors ?? [widget.preferredColor, ...['blue', 'red', 'green', 'yellow'].where((color) => color != widget.preferredColor)];
 
     // অল প্লেয়ার লিস্টে নিজের পজিশন অনুযায়ী কালার নির্ধারণ
     int myIndex = widget.allPlayers.indexOf(widget.userId);
