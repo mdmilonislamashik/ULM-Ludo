@@ -84,7 +84,7 @@ class _LudoScreenState extends State<LudoScreen> {
     // as well, rather than relying only on the home-screen seat preview.
     // Board mapping: blue=bottom-left, yellow=top-right,
     // green=top-left, red=bottom-right.
-    if (widget.isComputerMode && widget.totalPlayers == 2) {
+    if (widget.isComputerMode && _selectedTotalPlayers == 2) {
       // Respect an explicitly selected opponent corner from the home screen.
       // Only fall back to the opposite corner when no seat list was supplied.
       colorsList = widget.playerColors ??
