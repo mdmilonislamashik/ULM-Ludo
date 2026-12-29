@@ -234,6 +234,8 @@ class _LudoScreenState extends State<LudoScreen> {
             ? (value == 6 ? 'ছক্কা! একটি ঘুঁটি বেছে নিন। ✨' : 'হাইলাইট করা ঘুঁটি বেছে নিন।')
             : 'এই দানে কোনো ঘুঁটি চালানো যাবে না।';
       });
+      // Persist the rolled result too, so resuming does not reroll the turn.
+      unawaited(_saveLocalGame());
       if (!_hasAnyMove(myColor, value)) {
         if (value == 6) {
           setState(() {
@@ -372,6 +374,8 @@ class _LudoScreenState extends State<LudoScreen> {
             ? 'অভিনন্দন! আপনি গেম জিতেছেন! 🏆'
             : '${_activeLocalPlayer} গেম জিতেছে!';
       });
+      // A completed match should not remain in the Resume card.
+      unawaited(GuestDataService.clearGame());
       return;
     }
     if (diceValue == 6 || wasCaptured || reachedHome) {
