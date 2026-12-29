@@ -142,7 +142,10 @@ class _LudoScreenState extends State<LudoScreen> {
     } else {
       _listenGameEvents();
     }
-    if (widget.resumeData != null) _restoreSavedGame(widget.resumeData!);
+    if (widget.resumeData != null) {
+      _restoreSavedGame(widget.resumeData!);
+      if (widget.isComputerMode && !_isMyTurn) _scheduleComputerTurn();
+    }
   }
 
   void _restoreSavedGame(Map<String, dynamic> data) {
