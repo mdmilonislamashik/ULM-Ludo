@@ -52,6 +52,7 @@ class _LudoScreenState extends State<LudoScreen> {
   int _diceValue = 1;
   bool _isMyTurn = false;
   bool _isRolling = false;
+  double _diceRollProgress = 0;
   bool _hasRolledDice = false;
   bool _isAwaitingDiceResult = false;
   Timer? _diceResponseTimer;
@@ -509,21 +510,28 @@ class _LudoScreenState extends State<LudoScreen> {
   void _animateDice(int finalValue, VoidCallback onComplete) {
     _diceTimer?.cancel();
     if (!mounted) return;
-    setState(() => _isRolling = true);
+    setState(() {
+      _isRolling = true;
+      _diceRollProgress = 0;
+    });
     var counter = 0;
     _diceTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
       if (!mounted) {
         timer.cancel();
         return;
       }
-      setState(() => _diceValue = Random().nextInt(6) + 1);
       counter++;
+      setState(() {
+        _diceValue = Random().nextInt(6) + 1;
+        _diceRollProgress = (counter / 8).clamp(0.0, 1.0);
+      });
       if (counter >= 8) {
         timer.cancel();
         _diceTimer = null;
         if (!mounted) return;
         setState(() {
           _diceValue = finalValue;
+          _diceRollProgress = 1;
           _isRolling = false;
         });
         onComplete();
@@ -541,6 +549,7 @@ class _LudoScreenState extends State<LudoScreen> {
     setState(() {
       _isAwaitingDiceResult = true;
       _isRolling = true;
+      _diceRollProgress = 0;
       _statusMessage = 'দান ঘুরছে… সার্ভারের ফলাফলের অপেক্ষা করুন।';
     });
 
@@ -551,7 +560,10 @@ class _LudoScreenState extends State<LudoScreen> {
         timer.cancel();
         return;
       }
-      setState(() => _diceValue = Random().nextInt(6) + 1);
+      setState(() {
+        _diceValue = Random().nextInt(6) + 1;
+        _diceRollProgress = (_diceRollProgress + .13) % 1.0;
+      });
     });
 
     // Never leave the dice stuck in a loading state if the server does not reply.
@@ -958,103 +970,184 @@ class _LudoScreenState extends State<LudoScreen> {
         !_isAwaitingDiceResult &&
         !_gameFinished;
     final accent = _colorFor(color);
-    final phase = _yardAnimationPhase * (_isRolling ? 3.2 : 1.0);
     final size = cellSize * 1.18;
+    final progress = _diceRollProgress;
+
+    // A six-sided cube: each face is placed half a side-length from the centre.
+    // The whole cube tumbles in perspective while the result is being decided.
+    Widget face(int value, {double shade = 0}) {
+      const pipLayout = <int, List<Offset>>{
+        1: [Offset(.5, .5)],
+        2: [Offset(.73, .27), Offset(.27, .73)],
+        3: [Offset(.73, .27), Offset(.5, .5), Offset(.27, .73)],
+        4: [Offset(.27, .27), Offset(.73, .27), Offset(.27, .73), Offset(.73, .73)],
+        5: [Offset(.27, .27), Offset(.73, .27), Offset(.5, .5), Offset(.27, .73), Offset(.73, .73)],
+        6: [Offset(.27, .25), Offset(.27, .5), Offset(.27, .75), Offset(.73, .25), Offset(.73, .5), Offset(.73, .75)],
+      };
+      final faceColor = Color.lerp(
+        Colors.white,
+        accent,
+        .10 + shade * .24,
+      )!;
+      final pipSize = size * .115;
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * .19),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(faceColor, Colors.white, .22)!,
+              faceColor,
+              Color.lerp(faceColor, Colors.black, .13 + shade * .12)!,
+            ],
+          ),
+          border: Border.all(
+            color: Color.lerp(Colors.white, accent, .28)!,
+            width: max(1.0, size * .025),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(.22 + shade * .12),
+              blurRadius: size * .10,
+              offset: Offset(size * .025, size * .045),
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: size * .07,
+              left: size * .11,
+              width: size * .30,
+              height: size * .075,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(.72),
+                  borderRadius: BorderRadius.circular(size),
+                ),
+              ),
+            ),
+            for (final point in pipLayout[value]!)
+              Positioned(
+                left: point.dx * size - pipSize / 2,
+                top: point.dy * size - pipSize / 2,
+                child: Container(
+                  width: pipSize,
+                  height: pipSize,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFF28243A),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(.20),
+                        blurRadius: pipSize * .18,
+                        offset: Offset(0, pipSize * .10),
+                      ),
+                      const BoxShadow(
+                        color: Colors.white24,
+                        blurRadius: 1,
+                        offset: Offset(-.5, -.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    Widget positionedFace(int value, {double shade = 0, double rx = 0, double ry = 0}) {
+      final transform = Matrix4.identity()
+        ..translate(0.0, 0.0, size / 2)
+        ..rotateX(rx)
+        ..rotateY(ry);
+      return Transform(
+        alignment: Alignment.center,
+        transform: transform,
+        child: face(value, shade: shade),
+      );
+    }
+
+    final restingX = isCurrentPlayer ? -.20 : -.16;
+    final restingY = isCurrentPlayer ? .20 : .14;
+    final rollX = _isRolling ? progress * 6 * pi : 0.0;
+    final rollY = _isRolling ? progress * 8 * pi : 0.0;
+    final rollZ = _isRolling ? progress * 4 * pi : 0.0;
 
     return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: isEnabled ? _handleDiceRoll : null,
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 220),
-          opacity: isCurrentPlayer ? 1 : .62,
-          child: Transform.translate(
-            offset: isCurrentPlayer
-                ? Offset(sin(phase * 1.15) * size * .07,
-                    cos(phase * 1.35) * cellSize * .07)
-                : Offset.zero,
-            child: Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, .0022)
-                ..rotateX(isCurrentPlayer ? sin(phase) * .24 : -.10)
-                ..rotateY(isCurrentPlayer ? cos(phase * .86) * .28 : .10)
-                ..rotateZ(isCurrentPlayer ? sin(phase * .55) * .07 : 0),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(size * .24),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: isCurrentPlayer
-                        ? const [Color(0xFFFFFFFF), Color(0xFFE9E4FF), Color(0xFFB7A9F0)]
-                        : const [Color(0xFFE7E8EF), Color(0xFFB9BBC8), Color(0xFF85899B)],
-                  ),
-                  border: Border.all(
-                    color: isCurrentPlayer ? Colors.white : Colors.white70,
-                    width: isCurrentPlayer ? 2 : 1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(.48),
-                      blurRadius: isCurrentPlayer ? 10 : 5,
-                      offset: Offset(0, size * .18),
-                    ),
-                    if (isCurrentPlayer)
-                      BoxShadow(
-                        color: accent.withOpacity(_isRolling ? .78 : .48),
-                        blurRadius: _isRolling ? 22 : 13,
-                        spreadRadius: _isRolling ? 2 : 0,
-                      ),
-                  ],
-                ),
-                child: Stack(
-                  children: [
+      behavior: HitTestBehavior.opaque,
+      onTap: isEnabled ? _handleDiceRoll : null,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 220),
+        opacity: isCurrentPlayer ? 1 : .58,
+        child: Transform.translate(
+          offset: isCurrentPlayer && !_isRolling
+              ? Offset(sin(_yardAnimationPhase) * size * .035, 0)
+              : Offset.zero,
+          child: Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, .004)
+              ..rotateX(restingX + rollX)
+              ..rotateY(restingY + rollY)
+              ..rotateZ(rollZ),
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  positionedFace(isCurrentPlayer ? _diceValue : 1),
+                  positionedFace(7 - (isCurrentPlayer ? _diceValue : 1), shade: .75, ry: pi),
+                  positionedFace(3, shade: .42, ry: pi / 2),
+                  positionedFace(4, shade: .62, ry: -pi / 2),
+                  positionedFace(2, shade: .22, rx: -pi / 2),
+                  positionedFace(5, shade: .88, rx: pi / 2),
+                  if (isCurrentPlayer && !_isRolling)
                     Positioned(
-                      top: size * .10,
-                      left: size * .13,
+                      right: -size * .10,
+                      bottom: -size * .10,
                       child: Container(
-                        width: size * .28,
-                        height: size * .12,
+                        width: size * .34,
+                        height: size * .34,
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(.82),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                      ),
-                    ),
-                    Center(
-                      child: Text(
-                        _getDiceIcon(isCurrentPlayer ? _diceValue : 1),
-                        style: TextStyle(
-                          fontSize: size * .66,
-                          height: 1,
-                          color: const Color(0xFF302653),
-                          shadows: const [
-                            Shadow(color: Color(0x558078A8), blurRadius: 3, offset: Offset(1, 2)),
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color.lerp(accent, Colors.white, .28)!, accent],
+                          ),
+                          border: Border.all(color: Colors.white, width: 1.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: accent.withOpacity(.62),
+                              blurRadius: 9,
+                              spreadRadius: 1,
+                            ),
                           ],
                         ),
-                      ),
-                    ),
-                    if (isCurrentPlayer)
-                      Positioned(
-                        right: 2,
-                        bottom: 2,
-                        child: Container(
-                          width: size * .19,
-                          height: size * .19,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: accent,
-                            border: Border.all(color: Colors.white, width: 1),
+                        child: Text(
+                          '$_diceValue',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: size * .19,
+                            fontWeight: FontWeight.w900,
+                            shadows: const [Shadow(color: Colors.black45, blurRadius: 2)],
                           ),
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
           ),
         ),
+      ),
     );
   }
 
