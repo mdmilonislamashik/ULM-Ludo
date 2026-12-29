@@ -397,8 +397,7 @@ class _LudoScreenState extends State<LudoScreen> {
         setState(() {
           _isRolling = false;
           _isSubmittingMove = false;
-          _statusMessage = status;        });
-      },
+          _statusMessage = status;        });      },
       onDiceRolled: (playerId, diceValue) {
         _diceResponseTimer?.cancel();
         _diceResponseTimer = null;
@@ -645,7 +644,7 @@ class _LudoScreenState extends State<LudoScreen> {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final diceGutter = ((constraints.maxWidth - 300) / 2).clamp(38.0, 48.0).toDouble();
+            final diceGutter = ((constraints.maxWidth - 300) / 2).clamp(32.0, 38.0).toDouble();
             final boardSize = (constraints.maxWidth - 20 - diceGutter * 2).clamp(240.0, 500.0).toDouble();
             return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(6, 16, 6, 28),
@@ -797,8 +796,7 @@ class _LudoScreenState extends State<LudoScreen> {
                             Icon(
                               _isRolling ? Icons.casino_rounded : Icons.sports_esports_rounded,
                               color: const Color(0xFFFFD77A),
-                              size: 20,
-                            ),
+                              size: 20,                            ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
@@ -978,7 +976,7 @@ class _LudoScreenState extends State<LudoScreen> {
         !_gameFinished;
     final accent = _colorFor(color);
     final phase = _yardAnimationPhase * (_isRolling ? 3.2 : 1.0);
-    final size = cellSize * .96;
+    final size = cellSize * 1.18;
 
     return GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -1297,5 +1295,3 @@ class _LudoScreenState extends State<LudoScreen> {
       ),
     );
   }
-
-}
