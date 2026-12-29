@@ -241,12 +241,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(13),
                           child: SvgPicture.asset('assets/images/ulm_ludo_online_logo.svg',
-                            width: 54, height: 54, fit: BoxFit.contain),
+                            width: 42, height: 42, fit: BoxFit.contain),
                         ),
-                        const SizedBox(width: 11),
+                        const SizedBox(width: 7),
                         const Expanded(
                           child: Text('ULM Ludo Online',
-                            style: TextStyle(color: Colors.white, fontSize: 25,
+                            style: TextStyle(color: Colors.white, fontSize: 20,
                               fontWeight: FontWeight.w900, letterSpacing: 1.4)),
                         ),
                         IconButton(
@@ -261,15 +261,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    const SizedBox(height: 4),
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        const Expanded(
-                          child: Text('গেম লবি',
-                            style: TextStyle(color: Colors.white, fontSize: 18,
-                              fontWeight: FontWeight.w800)),
-                        ),
                         PopupMenuButton<String>(
                           tooltip: 'মেনু খুলুন',
                           color: const Color(0xFF24264D),
@@ -294,11 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    const Text('আপনার পছন্দের মোড বেছে নিয়ে খেলা শুরু করুন।',
-                      style: TextStyle(color: Color(0xFFA9AAC8), fontSize: 11)),
-                    const SizedBox(height: 10),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 2),
                     TextField(
                       controller: _usernameController,
                       textCapitalization: TextCapitalization.words,
@@ -306,17 +296,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                       decoration: _fieldDecoration('আপনার নাম', Icons.person_outline_rounded).copyWith(counterText: ''),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     _HomeCustomizer(selectedColor: _selectedHomeColor, selectedTheme: _selectedBoardTheme,
                       onColorChanged: (v) => setState(() => _selectedHomeColor = v),
                       onThemeChanged: (v) => setState(() => _selectedBoardTheme = v)),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 6),
                     Container(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(9),
                       decoration: BoxDecoration(color: const Color(0xFF1B1E40), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF7868C5), width: 1.2), boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 18, offset: Offset(0, 7))]),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        const Text('আপনি কার সঙ্গে খেলবেন?', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 12),
+                        const Text('আপনি কার সঙ্গে খেলবেন?', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 6),
                         Row(children: [
                           Expanded(child: _ModeChoice(icon: Icons.smart_toy_rounded, label: 'কম্পিউটার', selected: _playWithComputer, onTap: () => setState(() { _playWithComputer = true; _playLocalMultiplayer = false; }))),
                           const SizedBox(width: 7),
@@ -328,9 +318,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         Text(_playWithComputer ? 'AI প্রতিপক্ষের সঙ্গে অফলাইনে খেলুন।' : 'বন্ধু বা অন্য অনলাইন খেলোয়াড়ের সঙ্গে খেলুন।', style: const TextStyle(color: Color(0xFFB8B7D5), fontSize: 12)),
                       ]),
                     ),
-                    const SizedBox(height: 9),
+                    const SizedBox(height: 5),
                     if (_playWithComputer) Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(9),
                       decoration: BoxDecoration(
                         color: const Color(0xFF202247),
                         borderRadius: BorderRadius.circular(20),
@@ -345,10 +335,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             Expanded(child: Text('কম্পিউটারের সঙ্গে খেলুন',
                               style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
                           ]),
-                          const SizedBox(height: 7),
-                          const Text('আপনি একজন খেলোয়াড়, বাকি ১–৩ জন AI প্রতিপক্ষ।',
-                            style: TextStyle(color: Color(0xFFB8B7D5), fontSize: 12)),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 4),
                           DropdownButtonFormField<int>(
                             value: _selectedBots,
                             dropdownColor: const Color(0xFF202247),
@@ -359,10 +346,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             )).toList(),
                             onChanged: (value) => setState(() => _selectedBots = value ?? 1),
                           ),
-                          const SizedBox(height: 12),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 5),
                           SizedBox(
-                            height: 52,
+                            height: 42,
                             child: ElevatedButton.icon(
                               onPressed: _startComputerGame,
                               icon: const Icon(Icons.play_arrow_rounded),
@@ -519,12 +505,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       const Center(child: Text('সার্ভারের সঙ্গে সংযোগ হচ্ছে…',
                         style: TextStyle(color: Color(0xFFC9C4E8)))),
                     ],
-                    const SizedBox(height: 25),
                     ],
-                    const Text('ULM LUDO  •  ONLINE MULTIPLAYER',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFF77799D), fontSize: 10,
-                        letterSpacing: 1.5, fontWeight: FontWeight.w700)),
+
                   ],
                 ),
               ),
@@ -588,7 +570,7 @@ class _ModeChoice extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 13),
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
         decoration: BoxDecoration(
           gradient: selected ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF987BFF), Color(0xFF6545D4)]) : null,
           color: selected ? null : const Color(0xFF191B3A),
@@ -601,15 +583,15 @@ class _ModeChoice extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Container(width: 42, height: 42,
+            Container(width: 30, height: 30,
               decoration: BoxDecoration(color: Colors.white.withOpacity(selected ? .18 : .07), borderRadius: BorderRadius.circular(13)),
               child: Icon(icon, color: selected ? Colors.white : const Color(0xFFB8B7D5), size: 23)),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             Text(label, textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white, fontSize: 12,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600)),
             if (selected) ...[
-              const SizedBox(height: 5),
+              const SizedBox(height: 2),
               const Icon(Icons.check_circle, color: Color(0xFFFFD77A), size: 15),
             ],
           ],
@@ -631,25 +613,22 @@ class _HomeCustomizer extends StatelessWidget {
   Widget build(BuildContext context) {
     const themes = <String, String>{'royal':'রয়্যাল', 'nature':'নেচার', 'ocean':'ওশান', 'galaxy':'গ্যালাক্সি'};
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(color: const Color(0xFF202247), borderRadius: BorderRadius.circular(20),
         border: Border.all(color: const Color(0xFF7668B8)),
         boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0,7))]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Row(children: [Icon(Icons.palette_rounded, color: Color(0xFFFFD77A)), SizedBox(width:9),
           Expanded(child: Text('আপনার ঘর ও বোর্ড সাজান', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize:16)))]),
-        const SizedBox(height:6),
-        const Text('কোন রঙের ঘর এবং কোন ছবির থিম ব্যবহার করবেন বেছে নিন।',
-          style: TextStyle(color: Color(0xFFB8B7D5), fontSize:12)),
-        const SizedBox(height:14),
+        const SizedBox(height:4),
         const Text('আপনার ঘরের রঙ', style: TextStyle(color: Color(0xFFE9E6FF), fontWeight: FontWeight.w700)),
-        const SizedBox(height:9),
-        Wrap(spacing:8, runSpacing:8, children: colors.entries.map((e) {
+        const SizedBox(height:5),
+        Wrap(spacing:6, runSpacing:8, children: colors.entries.map((e) {
           final selected = selectedColor == e.key;
           final label = e.key == 'blue' ? 'নীল' : e.key == 'red' ? 'লাল' : e.key == 'green' ? 'সবুজ' : 'হলুদ';
           return InkWell(onTap: () => onColorChanged(e.key), borderRadius: BorderRadius.circular(13),
             child: AnimatedContainer(duration: const Duration(milliseconds:180),
-              padding: const EdgeInsets.symmetric(horizontal:12, vertical:10),
+              padding: const EdgeInsets.symmetric(horizontal:8, vertical:6),
               decoration: BoxDecoration(color:e.value.withOpacity(selected ? .3 : .12),
                 borderRadius: BorderRadius.circular(13),
                 border: Border.all(color:selected ? Colors.white : e.value, width:selected ? 2 : 1)),
@@ -660,7 +639,7 @@ class _HomeCustomizer extends StatelessWidget {
                 if(selected) const Icon(Icons.check_circle,color:Colors.white,size:16),
               ])));
         }).toList()),
-        const SizedBox(height:15),
+        const SizedBox(height:7),
         const Text('ছবির থিম নির্বাচন', style: TextStyle(color: Color(0xFFE9E6FF), fontWeight: FontWeight.w700)),
         const SizedBox(height:9),
         Wrap(spacing:8,runSpacing:8,children:themes.entries.map((e) {
