@@ -620,7 +620,7 @@ class _LudoScreenState extends State<LudoScreen> {
           builder: (context, constraints) {
             // Use both viewport dimensions so the board grows as large as possible
             // without clipping on narrow, tall, short, or landscape displays.
-            final maxBoardByWidth = constraints.maxWidth - 12;
+            final maxBoardByWidth = min(constraints.maxWidth - 12, 548.0);
             final maxBoardByHeight = (constraints.maxHeight - 250) / 1.24;
             final boardSize = min(maxBoardByWidth, maxBoardByHeight)
                 .clamp(220.0, 900.0).toDouble();
