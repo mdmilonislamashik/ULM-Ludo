@@ -10,6 +10,7 @@ class LudoScreen extends StatefulWidget {
   final int totalPlayers;
   final List<String> allPlayers;
   final bool isComputerMode;
+  final bool isLocalMultiplayer;
   final String preferredColor;
   final String boardTheme;
   final List<String>? playerColors;
@@ -21,6 +22,7 @@ class LudoScreen extends StatefulWidget {
     required this.totalPlayers,
     required this.allPlayers,
     this.isComputerMode = false,
+    this.isLocalMultiplayer = false,
     this.preferredColor = 'blue',
     this.boardTheme = 'royal',
     this.playerColors,
@@ -114,9 +116,12 @@ class _LudoScreenState extends State<LudoScreen> {
     int myIndex = widget.allPlayers.indexOf(widget.userId);
     myColor = colorsList[myIndex == -1 ? 0 : myIndex];
 
-    if (widget.isComputerMode) {
+    if (widget.isComputerMode || widget.isLocalMultiplayer) {
       _isMyTurn = true;
-      _statusMessage = 'আপনার চাল! দান চালুন। 🎲';
+      myColor = colorsList[0];
+      _statusMessage = widget.isLocalMultiplayer
+          ? '${_activeLocalPlayer} এর চাল! দান চালুন। 🎲'
+          : 'আপনার চাল! দান চালুন। 🎲';
     } else {
       _listenGameEvents();
     }
@@ -170,14 +175,15 @@ class _LudoScreenState extends State<LudoScreen> {
     if (!mounted || _gameFinished) return;
     setState(() {
       _currentTurnIndex = (_currentTurnIndex + 1) % widget.allPlayers.length;
-      _isMyTurn = _currentTurnIndex == 0;
+      _isMyTurn = widget.isLocalMultiplayer || _currentTurnIndex == 0;
+      myColor = _activeTurnColor;
       _hasRolledDice = false;
       _isRolling = false;
-      _statusMessage = _isMyTurn
-          ? 'আপনার চাল! দান চালুন। 🎲'
-          : '${_activeLocalPlayer} দান চালছে…';
+      _statusMessage = widget.isLocalMultiplayer
+          ? '${_activeLocalPlayer} এর চাল! দান চালুন। 🎲'
+          : (_isMyTurn ? 'আপনার চাল! দান চালুন। 🎲' : '${_activeLocalPlayer} দান চালছে…');
     });
-    if (!_isMyTurn) _scheduleComputerTurn();
+    if (widget.isComputerMode && !_isMyTurn) _scheduleComputerTurn();
   }
 
   void _scheduleComputerTurn() {
@@ -286,12 +292,13 @@ class _LudoScreenState extends State<LudoScreen> {
     if (diceValue == 6 || wasCaptured) {
       setState(() {
         _hasRolledDice = false;
-        _isMyTurn = _currentTurnIndex == 0;
+        _isMyTurn = widget.isLocalMultiplayer || _currentTurnIndex == 0;
+        myColor = _activeTurnColor;
         _statusMessage = wasCaptured
             ? (_isMyTurn ? 'ঘুঁটি কেটেছেন! আবার আপনার চাল।' : '${_activeLocalPlayer} ঘুঁটি কেটেছে, আবার খেলছে…')
             : (_isMyTurn ? 'ছক্কা! আবার আপনার চাল।' : '${_activeLocalPlayer} আবার খেলছে…');
       });
-      if (!_isMyTurn) _scheduleComputerTurn();
+      if (widget.isComputerMode && !_isMyTurn) _scheduleComputerTurn();
     } else {
       _advanceLocalTurn();
     }
@@ -526,7 +533,7 @@ class _LudoScreenState extends State<LudoScreen> {
 
   void _handleDiceRoll() {
     if (!_isMyTurn || _isRolling || _hasRolledDice || _isAwaitingDiceResult) return;
-    if (widget.isComputerMode) {
+    if (widget.isComputerMode || widget.isLocalMultiplayer) {
       _rollLocalDice();
       return;
     }
@@ -575,7 +582,7 @@ class _LudoScreenState extends State<LudoScreen> {
     if (!_isGutiMovable(color, gutiIndex, _diceValue)) return;
     HapticFeedback.selectionClick();
 
-    if (widget.isComputerMode) {
+    if (widget.isComputerMode || widget.isLocalMultiplayer) {
       _completeLocalMove(color, gutiIndex, _diceValue);
       return;
     }
@@ -591,7 +598,7 @@ class _LudoScreenState extends State<LudoScreen> {
     _diceResponseTimer?.cancel();
     _aiTimer?.cancel();
     _yardAnimationTimer?.cancel();
-    if (!widget.isComputerMode) _socketService.disconnect();
+    if (!widget.isComputerMode && !widget.isLocalMultiplayer) _socketService.disconnect();
     super.dispose();
   }
 
@@ -604,7 +611,7 @@ class _LudoScreenState extends State<LudoScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('ULM LUDO', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.8)),
-            Text(widget.isComputerMode ? 'COMPUTER MATCH' : 'ROOM  ${widget.roomCode}', style: const TextStyle(fontSize: 10, color: Color(0xFFD2C9FF), letterSpacing: 1.5)),
+            Text(widget.isComputerMode ? 'COMPUTER MATCH' : (widget.isLocalMultiplayer ? 'LOCAL PASS & PLAY' : 'ROOM  ${widget.roomCode}'), style: const TextStyle(fontSize: 10, color: Color(0xFFD2C9FF), letterSpacing: 1.5)),
           ],
         ),
         centerTitle: false,
@@ -623,7 +630,7 @@ class _LudoScreenState extends State<LudoScreen> {
             child: Row(children: [
               const Icon(Icons.people_alt_rounded, color: Color(0xFFFFD77A), size: 15),
               const SizedBox(width: 6),
-              Text(widget.isComputerMode ? '${widget.allPlayers.length} PLAYERS' : '${widget.allPlayers.length}/${widget.totalPlayers}',
+              Text(widget.isComputerMode || widget.isLocalMultiplayer ? '${widget.allPlayers.length} PLAYERS' : '${widget.allPlayers.length}/${widget.totalPlayers}',
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
             ]),
           ),
@@ -795,7 +802,7 @@ class _LudoScreenState extends State<LudoScreen> {
                               Text(_isRolling ? 'দান ঘুরছে' : 'পয়েন্ট: $_diceValue',
                                 style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
                               const SizedBox(height: 2),
-                              Text(_isAwaitingDiceResult ? 'সার্ভারের ফলাফল আসছে…' : (_isMyTurn && !_hasRolledDice ? 'ট্যাপ করে দান চালুন' : 'আপনার চালের অপেক্ষা'),
+                              Text(_isAwaitingDiceResult ? 'সার্ভারের ফলাফল আসছে…' : (_isMyTurn && !_hasRolledDice ? 'ট্যাপ করে দান চালুন' : (widget.isLocalMultiplayer ? 'পরের খেলোয়াড়ের পালা' : 'আপনার চালের অপেক্ষা')),
                                 style: const TextStyle(color: Color(0xFFD5CCFF), fontSize: 10)),
                             ]),
                           ]),

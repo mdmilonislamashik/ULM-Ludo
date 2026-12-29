@@ -17,7 +17,11 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _roomCodeController = TextEditingController();
 
   int _selectedPlayers = 2;
+  int _selectedLocalPlayers = 2;
   bool _playWithComputer = true;
+  bool _playLocalMultiplayer = false;
+  final List<TextEditingController> _localNameControllers =
+      List.generate(3, (index) => TextEditingController());
   int _selectedBots = 1;
   String _selectedHomeColor = 'blue';
   String _selectedBoardTheme = 'royal';
@@ -43,6 +47,40 @@ class _HomeScreenState extends State<HomeScreen> {
         behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xFF25264A),
       ));
+  }
+
+  void _startLocalMultiplayerGame() {
+    final firstName = _usernameController.text.trim();
+    if (firstName.isEmpty) {
+      _showMessage('প্রথম খেলোয়াড়ের নাম লিখুন।');
+      return;
+    }
+    final players = <String>[firstName];
+    for (var i = 0; i < _selectedLocalPlayers - 1; i++) {
+      final name = _localNameControllers[i].text.trim();
+      if (name.isEmpty) {
+        _showMessage('খেলোয়াড় ${i + 2}-এর নাম লিখুন।');
+        return;
+      }
+      if (players.any((player) => player.toLowerCase() == name.toLowerCase())) {
+        _showMessage('প্রত্যেক খেলোয়াড়ের নাম আলাদা দিন।');
+        return;
+      }
+      players.add(name);
+    }
+    final seats = _computerSeatColors().take(players.length).toList();
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => LudoScreen(
+        userId: firstName,
+        roomCode: 'LOCAL',
+        totalPlayers: players.length,
+        allPlayers: players,
+        isLocalMultiplayer: true,
+        preferredColor: _selectedHomeColor,
+        boardTheme: _selectedBoardTheme,
+        playerColors: seats,
+      ),
+    ));
   }
 
   void _startComputerGame() {
@@ -281,9 +319,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         const Text('আপনি কার সঙ্গে খেলবেন?', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 12),
                         Row(children: [
-                          Expanded(child: _ModeChoice(icon: Icons.smart_toy_rounded, label: 'কম্পিউটার / AI', selected: _playWithComputer, onTap: () => setState(() => _playWithComputer = true))),
-                          const SizedBox(width: 10),
-                          Expanded(child: _ModeChoice(icon: Icons.people_alt_rounded, label: 'মানুষ / অনলাইন', selected: !_playWithComputer, onTap: () => setState(() => _playWithComputer = false))),
+                          Expanded(child: _ModeChoice(icon: Icons.smart_toy_rounded, label: 'কম্পিউটার', selected: _playWithComputer, onTap: () => setState(() { _playWithComputer = true; _playLocalMultiplayer = false; }))),
+                          const SizedBox(width: 7),
+                          Expanded(child: _ModeChoice(icon: Icons.people_alt_rounded, label: 'এক ফোনে', selected: _playLocalMultiplayer, onTap: () => setState(() { _playWithComputer = false; _playLocalMultiplayer = true; }))),
+                          const SizedBox(width: 7),
+                          Expanded(child: _ModeChoice(icon: Icons.wifi_rounded, label: 'অনলাইন', selected: !_playWithComputer && !_playLocalMultiplayer, onTap: () => setState(() { _playWithComputer = false; _playLocalMultiplayer = false; }))),
                         ]),
                         const SizedBox(height: 8),
                         Text(_playWithComputer ? 'AI প্রতিপক্ষের সঙ্গে অফলাইনে খেলুন।' : 'বন্ধু বা অন্য অনলাইন খেলোয়াড়ের সঙ্গে খেলুন।', style: const TextStyle(color: Color(0xFFB8B7D5), fontSize: 12)),
@@ -303,8 +343,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           const Row(children: [
                             Icon(Icons.smart_toy_rounded, color: Color(0xFFFFD77A)),
                             SizedBox(width: 9),
-                            Text('কম্পিউটারের সঙ্গে খেলুন',
-                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                            Expanded(child: Text('কম্পিউটারের সঙ্গে খেলুন',
+                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
                           ]),
                           const SizedBox(height: 7),
                           const Text('আপনি একজন খেলোয়াড়, বাকি ১–৩ জন AI প্রতিপক্ষ।',
@@ -359,7 +399,68 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
-                    if (!_playWithComputer) ...[
+                    if (_playLocalMultiplayer) Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF202247),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFF62CFA8)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Row(children: [
+                            Icon(Icons.groups_rounded, color: Color(0xFF8CFFD0)),
+                            SizedBox(width: 9),
+                            Expanded(child: Text('একই ফোনে অফলাইন মাল্টিপ্লেয়ার',
+                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))),
+                          ]),
+                          const SizedBox(height: 7),
+                          const Text('২–৪ জন মানুষ একই ডিভাইসে পালাক্রমে খেলবেন। ইন্টারনেট লাগবে না।',
+                            style: TextStyle(color: Color(0xFFB8B7D5), fontSize: 12)),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<int>(
+                            value: _selectedLocalPlayers,
+                            dropdownColor: const Color(0xFF202247),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                            decoration: _fieldDecoration('মোট মানুষ খেলোয়াড়', Icons.groups_rounded),
+                            items: [2, 3, 4].map((value) => DropdownMenuItem(
+                              value: value, child: Text('$value জন মানুষ'),
+                            )).toList(),
+                            onChanged: (value) => setState(() => _selectedLocalPlayers = value ?? 2),
+                          ),
+                          const SizedBox(height: 12),
+                          for (var i = 0; i < _selectedLocalPlayers - 1; i++) ...[
+                            TextField(
+                              controller: _localNameControllers[i],
+                              textCapitalization: TextCapitalization.words,
+                              maxLength: 18,
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                              decoration: _fieldDecoration('খেলোয়াড় ${i + 2}-এর নাম', Icons.person_outline_rounded).copyWith(counterText: ''),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          _ComputerCornerPreview(
+                            seatColors: _computerSeatColors().take(_selectedLocalPlayers).toList(),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            height: 52,
+                            child: ElevatedButton.icon(
+                              onPressed: _startLocalMultiplayerGame,
+                              icon: const Icon(Icons.play_arrow_rounded),
+                              label: const Text('একই ফোনে খেলা শুরু করুন'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF159B73),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!_playWithComputer && !_playLocalMultiplayer) ...[
                     const SizedBox(height: 22),
                     const Row(children: [
                       Expanded(child: Divider(color: Color(0xFF3A3B60))),
@@ -462,6 +563,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    for (final controller in _localNameControllers) { controller.dispose(); }
     _connectionTimeout?.cancel();
     _usernameController.dispose();
     _roomCodeController.dispose();
@@ -557,7 +659,7 @@ class _HomeCustomizer extends StatelessWidget {
         boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0,7))]),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Row(children: [Icon(Icons.palette_rounded, color: Color(0xFFFFD77A)), SizedBox(width:9),
-          Text('আপনার ঘর ও বোর্ড সাজান', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize:16))]),
+          Expanded(child: Text('আপনার ঘর ও বোর্ড সাজান', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize:16)))]),
         const SizedBox(height:6),
         const Text('কোন রঙের ঘর এবং কোন ছবির থিম ব্যবহার করবেন বেছে নিন।',
           style: TextStyle(color: Color(0xFFB8B7D5), fontSize:12)),
