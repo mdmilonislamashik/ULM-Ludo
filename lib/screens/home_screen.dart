@@ -245,7 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(width: 11),
                         const Expanded(
-                          child: Text('ULM LUDO',
+                          child: Text('ULM Ludo Online',
                             style: TextStyle(color: Colors.white, fontSize: 25,
                               fontWeight: FontWeight.w900, letterSpacing: 1.4)),
                         ),
