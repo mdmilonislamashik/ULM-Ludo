@@ -670,7 +670,7 @@ class _LudoScreenState extends State<LudoScreen> {
             final maxBoardByHeight = (constraints.maxHeight - 250) / 1.40;
             final boardSize = min(maxBoardByWidth, maxBoardByHeight)
                 .clamp(220.0, 900.0).toDouble();
-            final diceGutter = (boardSize * .16).clamp(80.0, 94.0).toDouble();
+            final diceGutter = (boardSize * .145).clamp(70.0, 86.0).toDouble();
             return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(6, 8, 6, 12),
               child: Center(
@@ -707,38 +707,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           ),
                         ),
                       ],
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: _isMyTurn
-                              ? const [Color(0xFF1C694F), Color(0xFF153D43)]
-                              : const [Color(0xFF292B55), Color(0xFF20223F)],
-                          ),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: _isMyTurn ? const Color(0xFF62E6B1) : const Color(0xFF555783),
-                            width: 1.2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: (_isMyTurn ? const Color(0xFF39D6A0) : Colors.black).withOpacity(.18),
-                              blurRadius: 18, offset: const Offset(0, 7),
-                            ),
-                          ],
-                        ),
-                        child: Row(children: [
-                          Icon(_isMyTurn ? Icons.sports_esports_rounded : Icons.hourglass_top_rounded,
-                            color: _isMyTurn ? const Color(0xFF8CFFD0) : const Color(0xFFFFD77A), size: 22),
-                          const SizedBox(width: 11),
-                          Expanded(child: Text(_statusMessage,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700))),
-                        ]),
-                      ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 2),
                       SizedBox(
                         width: boardSize,
                         height: boardSize + diceGutter * 2,
@@ -785,10 +754,10 @@ class _LudoScreenState extends State<LudoScreen> {
                             // two above the board and two below it. The side gutters
                             // remain clear, and no die overlaps the playable grid.
                             Positioned(
-                              left: 0, right: 0, top: 0,
+                              left: boardSize * .13, right: boardSize * .13, top: 0,
                               height: diceGutter,
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
                                   _buildCornerDice('green', diceGutter),
@@ -797,10 +766,10 @@ class _LudoScreenState extends State<LudoScreen> {
                               ),
                             ),
                             Positioned(
-                              left: 0, right: 0, bottom: 0,
+                              left: boardSize * .13, right: boardSize * .13, bottom: 0,
                               height: diceGutter,
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
                                   _buildCornerDice('blue', diceGutter),
@@ -811,40 +780,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF242348).withOpacity(.92),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFF7163B8).withOpacity(.55)),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _isRolling ? Icons.casino_rounded : Icons.sports_esports_rounded,
-                              color: const Color(0xFFFFD77A),
-                              size: 20,                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _statusMessage,
-                                textAlign: TextAlign.center,                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              _isRolling ? '…' : _getDiceIcon(_diceValue),
-                              style: const TextStyle(color: Color(0xFFFFE6A5), fontSize: 24),
-                            ),
-                          ],
-                        ),
-                      ),
+                      const SizedBox(height: 3),
                       const SizedBox(height: 8),
                       Text('ULM LUDO  •  ONLINE MATCH',
                         style: TextStyle(color: Colors.white.withOpacity(.35), fontSize: 10,
@@ -1005,7 +941,7 @@ class _LudoScreenState extends State<LudoScreen> {
         !_isAwaitingDiceResult &&
         !_gameFinished;
     final accent = _colorFor(color);
-    final size = max(24.0, cellSize * .78);
+    final size = max(22.0, cellSize * .66);
     final progress = isThisDiceRolling ? _diceRollProgress : 0.0;
     final shownValue = _diceValuesByColor[color] ?? 1;
 
@@ -1019,7 +955,7 @@ class _LudoScreenState extends State<LudoScreen> {
         6: [Offset(.27, .25), Offset(.27, .5), Offset(.27, .75), Offset(.73, .25), Offset(.73, .5), Offset(.73, .75)],
       };
       final faceColor = Color.lerp(Colors.white, accent, .10 + shade * .24)!;
-      final pipSize = size * .115;
+      final pipSize = size * .165;
       return Container(
         width: size,
         height: size,
@@ -1107,14 +1043,14 @@ class _LudoScreenState extends State<LudoScreen> {
       );
     }
 
-    final restingX = isCurrentPlayer ? -.20 : -.16;
-    final restingY = isCurrentPlayer ? .20 : .14;
+    final restingX = isCurrentPlayer ? -.075 : -.055;
+    final restingY = isCurrentPlayer ? .075 : .055;
     final rollX = isThisDiceRolling ? progress * 6 * pi : 0.0;
     final rollY = isThisDiceRolling ? progress * 8 * pi : 0.0;
     final rollZ = isThisDiceRolling ? progress * 4 * pi : 0.0;
 
     return SizedBox(
-      width: max(82.0, size * 1.65),
+      width: max(72.0, size * 1.38),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1126,10 +1062,13 @@ class _LudoScreenState extends State<LudoScreen> {
               offset: isCurrentPlayer && !isThisDiceRolling
                   ? Offset(sin(_yardAnimationPhase) * size * .035, 0)
                   : Offset.zero,
-              child: Transform(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: isEnabled ? _handleDiceRoll : null,
+                child: Transform(
                 alignment: Alignment.center,
                 transform: Matrix4.identity()
-                  ..setEntry(3, 2, .004)
+                  ..setEntry(3, 2, .0018)
                   ..rotateX(restingX + rollX)
                   ..rotateY(restingY + rollY)
                   ..rotateZ(rollZ),
@@ -1148,13 +1087,14 @@ class _LudoScreenState extends State<LudoScreen> {
                     ],
                   ),
                 ),
+                ),
               ),
             ),
           ),
           const SizedBox(height: 3),
           SizedBox(
-            width: 84,
-            height: 27,
+            width: 72,
+            height: 25,
             child: ElevatedButton(
               onPressed: isEnabled ? _handleDiceRoll : null,
               style: ElevatedButton.styleFrom(
@@ -1189,7 +1129,7 @@ class _LudoScreenState extends State<LudoScreen> {
           ),
           const SizedBox(height: 2),
           Container(
-            constraints: const BoxConstraints(minWidth: 84, minHeight: 24),
+            constraints: const BoxConstraints(minWidth: 72, minHeight: 22),
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
