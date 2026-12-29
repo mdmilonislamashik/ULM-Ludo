@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="gold" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#fff39b"/><stop offset=".35" stop-color="#ffc52e"/><stop offset=".7" stop-color="#e87500"/><stop offset="1" stop-color="#8d3b00"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#50caff"/><stop offset=".45" stop-color="#0754ce"/><stop offset="1" stop-color="#061b68"/></linearGradient>
+ <linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff7777"/><stop offset="1" stop-color="#a90022"/></linearGradient>
+ <linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8aff88"/><stop offset="1" stop-color="#00833e"/></linearGradient>
+ <linearGradient id="yellow" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff78a"/><stop offset="1" stop-color="#e58b00"/></linearGradient>
+</defs>
+<ellipse cx="256" cy="474" rx="206" ry="22" fill="#03091e" opacity=".55"/>
+<g>
+ <path d="M256 22 L278 66 325 43 322 91 373 91 346 128 390 153 337 171 331 207 181 207 175 171 122 153 166 128 139 91 190 91 187 43 234 66Z" fill="url(#gold)" stroke="#8b4100" stroke-width="9" stroke-linejoin="round"/>
+ <path d="M202 173 Q256 194 310 173 L322 226 190 226Z" fill="url(#gold)" stroke="#8b4100" stroke-width="7"/>
+ <rect x="67" y="174" width="378" height="244" rx="48" fill="url(#gold)" stroke="#fff0a0" stroke-width="8"/>
+ <rect x="82" y="188" width="348" height="214" rx="34" fill="#f7f8ff" stroke="#09265e" stroke-width="8"/>
+ <path d="M82 222h174v-34H116q-34 0-34 34" fill="#e9233d"/><path d="M430 222H256v-34h140q34 0 34 34" fill="#0ab45a"/>
+ <path d="M82 368h174v34H116q-34 0-34-34" fill="#ffc400"/><path d="M430 368H256v34h140q34 0 34-34" fill="#1474ee"/>
+ <path d="M232 188h48v214h-48z" fill="#dbe7ff" stroke="#1c3678" stroke-width="3"/>
+ <path d="M82 280h348v28H82z" fill="#e8edff" stroke="#19316e" stroke-width="3"/>
+ <g fill="#fff" stroke="#17316e" stroke-width="4"><circle cx="145" cy="252" r="19"/><circle cx="367" cy="252" r="19"/><circle cx="145" cy="342" r="19"/><circle cx="367" cy="342" r="19"/></g>
+ <g stroke="#fff" stroke-width="4"><path d="M130 236l17-39 17 39z" fill="url(#red)"/><path d="M352 236l17-39 17 39z" fill="url(#green)"/><path d="M130 358l17-39 17 39z" fill="url(#yellow)"/><path d="M352 358l17-39 17 39z" fill="url(#blue)"/></g>
+ <g transform="translate(256 291) rotate(-12)"><rect x="-45" y="-45" width="90" height="90" rx="17" fill="#fff" stroke="#7182a9" stroke-width="5"/><g fill="#111d3e"><circle cx="-20" cy="-20" r="7"/><circle cx="20" cy="-20" r="7"/><circle cx="0" cy="0" r="7"/><circle cx="-20" cy="20" r="7"/><circle cx="20" cy="20" r="7"/></g></g>
+ <path d="M74 378 Q256 348 438 378 L424 467 Q256 497 88 467Z" fill="url(#blue)" stroke="#ffd35a" stroke-width="8"/>
+ <text x="256" y="418" text-anchor="middle" font-family="Arial,sans-serif" font-size="62" font-weight="900" fill="url(#gold)" stroke="#09215d" stroke-width="9" paint-order="stroke">ULM</text>
+ <text x="256" y="458" text-anchor="middle" font-family="Arial,sans-serif" font-size="36" font-weight="900" fill="#fff" stroke="#09215d" stroke-width="5" paint-order="stroke">LUDO</text>
+</g>
+</svg>

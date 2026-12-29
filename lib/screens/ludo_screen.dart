@@ -884,30 +884,59 @@ class _LudoScreenState extends State<LudoScreen> {
                             ),
                           ),
                           const Spacer(),
-                          const Text('ULM LUDO',
-                            style: TextStyle(color: Colors.white, fontSize: 15,
-                              fontWeight: FontWeight.w900, letterSpacing: 1.5)),
-                          const Spacer(),
-                          IconButton(
-                            tooltip: _soundEnabled ? 'সাউন্ড বন্ধ করুন' : 'সাউন্ড চালু করুন',
-                            onPressed: _toggleSound,
-                            icon: Icon(
-                              _soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-                              color: _soundEnabled ? const Color(0xFF8BFFD5) : Colors.white60,
-                            ),
+                          const Expanded(
+                            flex: 3,
+                            child: Text('ULM Ludo Online', textAlign: TextAlign.center,
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: Colors.white, fontSize: 14,
+                                fontWeight: FontWeight.w900, letterSpacing: .5)),
                           ),
-                          if (widget.isComputerMode || widget.isLocalMultiplayer)
-                            IconButton(
-                              tooltip: 'গেম সেভ করুন',
-                              onPressed: () async {
+                          const Spacer(),
+                          PopupMenuButton<String>(
+                            tooltip: 'গেম অপশন',
+                            color: const Color(0xFF24264D),
+                            icon: const Icon(Icons.menu_rounded, color: Color(0xFFD7D0FF), size: 28),
+                            onSelected: (value) async {
+                              if (value == 'save') {
                                 await _saveLocalGame();
+                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('গেমটি এই ডিভাইসে সেভ হয়েছে।')));
+                              } else if (value == 'restore') {
+                                final saved = await GuestDataService.loadGame();
                                 if (!mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('গেমটি এই ডিভাইসে সেভ হয়েছে।')),
-                                );
-                              },
-                              icon: const Icon(Icons.save_rounded, color: Color(0xFFFFD77A)),
-                            ),
+                                if (saved == null) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('কোনো সেভ করা গেম পাওয়া যায়নি।')));
+                                } else {
+                                  setState(() => _restoreSavedGame(saved));
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('সেভ করা গেম রিস্টোর হয়েছে।')));
+                                }
+                              } else if (value == 'sound') {
+                                await _toggleSound();
+                              } else if (value == 'resume') {
+                                if (mounted) setState(() => _statusMessage = 'গেম চলছে—আপনার চাল দিন।');
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              if (widget.isComputerMode || widget.isLocalMultiplayer)
+                                const PopupMenuItem(value: 'save',
+                                  child: ListTile(dense: true, leading: Icon(Icons.save_rounded, color: Color(0xFFFFD77A)),
+                                    title: Text('গেম সেভ করুন', style: TextStyle(color: Colors.white)))),
+                              if (widget.isComputerMode || widget.isLocalMultiplayer)
+                                const PopupMenuItem(value: 'restore',
+                                  child: ListTile(dense: true, leading: Icon(Icons.restore_rounded, color: Color(0xFF8BFFD5)),
+                                    title: Text('সেভ রিস্টোর করুন', style: TextStyle(color: Colors.white)))),
+                              const PopupMenuItem(value: 'resume',
+                                child: ListTile(dense: true, leading: Icon(Icons.play_arrow_rounded, color: Color(0xFF8BFFD5)),
+                                  title: Text('Resume Play', style: TextStyle(color: Colors.white)))),
+                              PopupMenuItem(value: 'sound',
+                                child: ListTile(dense: true,
+                                  leading: Icon(_soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded, color: Color(0xFFD7D0FF)),
+                                  title: Text(_soundEnabled ? 'সাউন্ড বন্ধ করুন' : 'সাউন্ড চালু করুন',
+                                    style: const TextStyle(color: Colors.white)))),
+                            ],
+                          ),
                         ],
                       ),
                       const SizedBox(height: 7),

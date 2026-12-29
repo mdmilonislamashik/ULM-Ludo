@@ -1,11 +1,11 @@
 {
-    "name": "online_ludo",
-    "short_name": "online_ludo",
+    "name": "ULM Ludo Online",
+    "short_name": "ULM Ludo",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0D1026",
+    "theme_color": "#17183B",
+    "description": "Play ULM Ludo Online with friends or computer.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
