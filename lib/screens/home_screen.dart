@@ -278,16 +278,33 @@ class _HomeScreenState extends State<HomeScreen> {
                               Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomizationStudioScreen()));
                             } else if (value == 'notifications') {
                               _openNotifications();
+                            } else if (value.startsWith('theme:')) {
+                              final theme = value.substring(6);
+                              setState(() => _selectedBoardTheme = theme);
+                              _showMessage('বোর্ড থিম পরিবর্তন হয়েছে: $theme');
                             }
                           },
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(value: 'customize',
+                          itemBuilder: (context) => [
+                            const PopupMenuItem(value: 'customize',
                               child: ListTile(dense: true, leading: Icon(Icons.palette_rounded, color: Color(0xFFFFD77A)),
                                 title: Text('কাস্টমাইজেশন স্টুডিও', style: TextStyle(color: Colors.white)))),
-                            PopupMenuItem(value: 'features',
+                            const PopupMenuDivider(),
+                            const PopupMenuItem(enabled: false,
+                              child: Text('ছবির থিম নির্বাচন', style: TextStyle(color: Color(0xFFFFD77A), fontWeight: FontWeight.w800))),
+                            for (final theme in const {'royal':'রয়্যাল', 'nature':'নেচার', 'ocean':'ওশান', 'galaxy':'গ্যালাক্সি'}.entries)
+                              PopupMenuItem(value: 'theme:${theme.key}',
+                                child: Row(children: [
+                                  Icon(theme.key == 'nature' ? Icons.forest_rounded : theme.key == 'ocean' ? Icons.waves_rounded : theme.key == 'galaxy' ? Icons.nightlight_round : Icons.workspace_premium_rounded,
+                                    color: _selectedBoardTheme == theme.key ? const Color(0xFFFFD77A) : const Color(0xFFD7D0FF)),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(theme.value, style: const TextStyle(color: Colors.white))),
+                                  if (_selectedBoardTheme == theme.key) const Icon(Icons.check_circle, color: Color(0xFFFFD77A), size: 17),
+                                ])),
+                            const PopupMenuDivider(),
+                            const PopupMenuItem(value: 'features',
                               child: ListTile(dense: true, leading: Icon(Icons.dashboard_customize_rounded, color: Color(0xFFD7D0FF)),
                                 title: Text('গেম ফিচার', style: TextStyle(color: Colors.white)))),
-                            PopupMenuItem(value: 'notifications',
+                            const PopupMenuItem(value: 'notifications',
                               child: ListTile(dense: true, leading: Icon(Icons.notifications_active_outlined, color: Color(0xFFD7D0FF)),
                                 title: Text('নোটিফিকেশন', style: TextStyle(color: Colors.white)))),
                           ],
@@ -303,9 +320,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       decoration: _fieldDecoration('আপনার নাম', Icons.person_outline_rounded).copyWith(counterText: ''),
                     ),
                     const SizedBox(height: 4),
-                    _HomeCustomizer(selectedColor: _selectedHomeColor, selectedTheme: _selectedBoardTheme,
-                      onColorChanged: (v) => setState(() => _selectedHomeColor = v),
-                      onThemeChanged: (v) => setState(() => _selectedBoardTheme = v)),
+                    _HomeCustomizer(selectedColor: _selectedHomeColor,
+                      onColorChanged: (v) => setState(() => _selectedHomeColor = v)),
                     const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.all(9),
@@ -608,9 +624,9 @@ class _ModeChoice extends StatelessWidget {
 }
 
 class _HomeCustomizer extends StatelessWidget {
-  final String selectedColor, selectedTheme;
-  final ValueChanged<String> onColorChanged, onThemeChanged;
-  const _HomeCustomizer({required this.selectedColor, required this.selectedTheme, required this.onColorChanged, required this.onThemeChanged});
+  final String selectedColor;
+  final ValueChanged<String> onColorChanged;
+  const _HomeCustomizer({required this.selectedColor, required this.onColorChanged});
   static const colors = <String, Color>{
     'blue': Color(0xFF2589E8), 'red': Color(0xFFE64B54),
     'green': Color(0xFF19A66A), 'yellow': Color(0xFFF2B92C),
@@ -643,25 +659,6 @@ class _HomeCustomizer extends StatelessWidget {
                   gradient:LinearGradient(colors:[Colors.white.withOpacity(.8),e.value,Color.lerp(e.value,Colors.black,.3)!]))),
                 const SizedBox(width:7), Text(label,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
                 if(selected) const Icon(Icons.check_circle,color:Colors.white,size:16),
-              ])));
-        }).toList()),
-        const SizedBox(height:7),
-        const Text('ছবির থিম নির্বাচন', style: TextStyle(color: Color(0xFFE9E6FF), fontWeight: FontWeight.w700)),
-        const SizedBox(height:9),
-        Wrap(spacing:8,runSpacing:8,children:themes.entries.map((e) {
-          final selected = selectedTheme == e.key;
-          final palette = e.key == 'nature' ? const [Color(0xFF1A8055),Color(0xFF8BCB78)]
-            : e.key == 'ocean' ? const [Color(0xFF075985),Color(0xFF38BDF8)]
-            : e.key == 'galaxy' ? const [Color(0xFF38206E),Color(0xFFB06CFF)]
-            : const [Color(0xFF6C4A9B),Color(0xFFE6B96B)];
-          return InkWell(onTap:()=>onThemeChanged(e.key),borderRadius:BorderRadius.circular(12),
-            child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),
-              decoration:BoxDecoration(gradient:LinearGradient(colors:palette),borderRadius:BorderRadius.circular(12),
-                border:Border.all(color:selected?Colors.white:Colors.white.withOpacity(.25),width:selected?2:1)),
-              child:Row(mainAxisSize:MainAxisSize.min,children:[
-                Icon(e.key=='nature'?Icons.forest_rounded:e.key=='ocean'?Icons.waves_rounded:e.key=='galaxy'?Icons.nightlight_round:Icons.workspace_premium_rounded,color:Colors.white,size:17),
-                const SizedBox(width:6),Text(e.value,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
-                if(selected)const Icon(Icons.check,color:Colors.white,size:15),
               ])));
         }).toList()),
       ]),
