@@ -274,12 +274,17 @@ class _HomeScreenState extends State<HomeScreen> {
                             if (value == 'features') {
                               Navigator.of(context).push(MaterialPageRoute(
                                 builder: (_) => const FeatureRoadmapScreen()));
-                            } else if (value == 'customize') {\n                              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomizationStudioScreen()));\n                            } else if (value == 'notifications') {
+                            } else if (value == 'customize') {
+                              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomizationStudioScreen()));
+                            } else if (value == 'notifications') {
                               _openNotifications();
                             }
                           },
                           itemBuilder: (context) => const [
-                            PopupMenuItem(value: 'customize',\n                              child: ListTile(dense: true, leading: Icon(Icons.palette_rounded, color: Color(0xFFFFD77A)),\n                                title: Text('কাস্টমাইজেশন স্টুডিও', style: TextStyle(color: Colors.white)))),\n                            PopupMenuItem(value: 'features',
+                            PopupMenuItem(value: 'customize',
+                              child: ListTile(dense: true, leading: Icon(Icons.palette_rounded, color: Color(0xFFFFD77A)),
+                                title: Text('কাস্টমাইজেশন স্টুডিও', style: TextStyle(color: Colors.white)))),
+                            PopupMenuItem(value: 'features',
                               child: ListTile(dense: true, leading: Icon(Icons.dashboard_customize_rounded, color: Color(0xFFD7D0FF)),
                                 title: Text('গেম ফিচার', style: TextStyle(color: Colors.white)))),
                             PopupMenuItem(value: 'notifications',
@@ -301,12 +306,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     _HomeCustomizer(selectedColor: _selectedHomeColor, selectedTheme: _selectedBoardTheme,
                       onColorChanged: (v) => setState(() => _selectedHomeColor = v),
                       onThemeChanged: (v) => setState(() => _selectedBoardTheme = v)),
-                    const SizedBox(height: 6),
-                    SizedBox(height: 46, child: OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomizationStudioScreen())),
-                      icon: const Icon(Icons.palette_rounded), label: const Text('🎨 গেম কাস্টমাইজেশন স্টুডিও'),
-                      style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFD77A), side: const BorderSide(color: Color(0xFF8B77D8)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-                    )),
                     const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.all(9),
