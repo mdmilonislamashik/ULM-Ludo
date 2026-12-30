@@ -1337,7 +1337,7 @@ class _LudoScreenState extends State<LudoScreen> {
         5: [Offset(.27, .27), Offset(.73, .27), Offset(.5, .5), Offset(.27, .73), Offset(.73, .73)],
         6: [Offset(.27, .25), Offset(.27, .5), Offset(.27, .75), Offset(.73, .25), Offset(.73, .5), Offset(.73, .75)],
       };
-      const diceFinishes = [Color(0xFFF8FAFF), Color(0xFFE9D9B7), Color(0xFFD7E7F5), Color(0xFFE6D9F5), Color(0xFFD5E4DC), Color(0xFFF1D7D1)];
+      const diceFinishes = [Color(0xFFF8FAFF), Color(0xFFE9D9B7), Color(0xFFD7E7F5), Color(0xFFE6D9F5), Color(0xFFD5E4DC), Color(0xFFF1D7D1), Color(0xFFD9C5A5), Color(0xFFB9D4D8), Color(0xFFE6C8D8), Color(0xFFC8D0E8), Color(0xFFD6D0C4), Color(0xFFB8C6D9), Color(0xFFE9D8A6), Color(0xFFC4DCCB), Color(0xFFD9C4F1), Color(0xFFE0B7A7), Color(0xFFBFC9D2), Color(0xFFE4E7EC), Color(0xFFB8D7C9), Color(0xFFF0D4A8)];
       final finish = diceFinishes[_customIndex(3) % diceFinishes.length];
       final faceColor = Color.lerp(finish, accent, .06 + shade * .12)!;
       final pipSize = size * .165;
@@ -1345,7 +1345,7 @@ class _LudoScreenState extends State<LudoScreen> {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(size * ([.12, .28, .38, .08, .22, .16, .32, .10, .42, .20][ _customIndex(3) % 10 ])),
+          borderRadius: BorderRadius.circular(size * ([.12, .28, .38, .08, .22, .16, .32, .10, .42, .20, .05, .34, .18, .46, .14, .25, .07, .39, .21, .30][_customIndex(3) % 20])),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -1707,7 +1707,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           : LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
                               colors: [Color.lerp(bg, Colors.white, isTrackCell ? .72 : .25)!, bg,
                                 Color.lerp(bg, Colors.black, isTrackCell ? .08 : .12)!]),
-                      borderRadius: BorderRadius.circular(isTrackCell ? (1.5 + (_customIndex(0) % 5) * .65) : 1),
+                      borderRadius: BorderRadius.circular(isTrackCell ? ([1.0, 2.0, 3.2, 4.5, 1.4, 2.8, 5.0, 1.8, 3.8, 2.4, 4.2, 1.2, 3.0, 5.5, 2.2, 4.8, 1.6, 3.5, 2.6, 4.0][_customIndex(0) % 20]) : 1),
                       border: Border.all(
                         color: isHomeArea ? Colors.transparent : Color.lerp(cellAccent, const Color(0xFF69758A), .35)!,
                         width: isHomeArea ? 0 : .55,
@@ -1794,7 +1794,7 @@ class _LudoScreenState extends State<LudoScreen> {
                               border: Border.all(color: Colors.white, width: 1.5),
                               boxShadow: const [BoxShadow(color: Color(0x665A3B08), blurRadius: 8, offset: Offset(1, 3))],
                             ),
-                            child: const Icon(Icons.workspace_premium_rounded, color: Color(0xFF74450C), size: 25),
+                            child: Icon(_customTrackIcons[_customIndex(6) % _customTrackIcons.length], color: const Color(0xFF74450C), size: 25),
                           ),
                       ],
                     ),
@@ -1821,8 +1821,8 @@ class _LudoScreenState extends State<LudoScreen> {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.rectangle,
-        borderRadius: BorderRadius.circular(size * ([.50, .24, .12, .38, .18][_customIndex(2) % 5])),
+        shape: [0, 4, 8, 12, 16].contains(_customIndex(2) % 20) ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: [0, 4, 8, 12, 16].contains(_customIndex(2) % 20) ? null : BorderRadius.circular(size * ([.18, .24, .12, .38, .30, .08, .44, .15, .26, .34, .10, .40, .20, .32, .06, .36, .22, .48, .14, .28][_customIndex(2) % 20])),
         border: Border.all(
           color: enableGlow ? const Color(0xFFFFFFFF) : Colors.white.withOpacity(.72),
           width: enableGlow ? 2.0 : 1.0,
