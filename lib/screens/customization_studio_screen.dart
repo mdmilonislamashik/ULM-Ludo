@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../services/guest_data_service.dart';
 
@@ -44,11 +43,11 @@ class _CustomizationStudioScreenState extends State<CustomizationStudioScreen> w
     return _DecorationPreview(index:i,size:large?100:60);
   }
   static const _backgrounds=[
-    [Color(0xFF152A54),Color(0xFF6551A4),Color(0xFF159E9A)],
-    [Color(0xFF3A1D54),Color(0xFFB24C79),Color(0xFFFFB66B)],
-    [Color(0xFF123B35),Color(0xFF29866C),Color(0xFFA4D68B)],
-    [Color(0xFF18304A),Color(0xFF397DA5),Color(0xFF8CD7E8)],
-    [Color(0xFF422B22),Color(0xFF9A633D),Color(0xFFE4B77C)],
+    [Color(0xFF152A54),Color(0xFF6551A4),Color(0xFF159E9A)], [Color(0xFF3A1D54),Color(0xFFB24C79),Color(0xFFFFB66B)],
+    [Color(0xFF123B35),Color(0xFF29866C),Color(0xFFA4D68B)], [Color(0xFF18304A),Color(0xFF397DA5),Color(0xFF8CD7E8)],
+    [Color(0xFF422B22),Color(0xFF9A633D),Color(0xFFE4B77C)], [Color(0xFF24304A),Color(0xFF7885A5),Color(0xFFC4D2E8)],
+    [Color(0xFF401E36),Color(0xFF9B416D),Color(0xFFE3A2BD)], [Color(0xFF203A24),Color(0xFF4F8751),Color(0xFFC1D98A)],
+    [Color(0xFF3A2B16),Color(0xFFAA7A2C),Color(0xFFEFD48A)], [Color(0xFF18213B),Color(0xFF374F83),Color(0xFF9C83D5)],
   ];
   @override Widget build(BuildContext context){
     if(loading)return const Scaffold(backgroundColor:Color(0xFF0D1026),body:Center(child:CircularProgressIndicator()));
@@ -70,7 +69,7 @@ class _CustomizationStudioScreenState extends State<CustomizationStudioScreen> w
 
 class _BoardPreview extends StatelessWidget {
   final int index;final double size;const _BoardPreview({required this.index,required this.size});
-  @override Widget build(BuildContext context){final motifs=[Icons.grid_4x4_rounded,Icons.diamond_rounded,Icons.castle_rounded,Icons.blur_circular_rounded,Icons.hexagon_rounded,Icons.texture_rounded,Icons.spa_rounded,Icons.dashboard_rounded,Icons.account_balance_rounded,Icons.bolt_rounded];return Container(width:size,height:size,decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:_CustomizationStudioScreenState._backgrounds[index%5]),border:Border.all(color:Colors.white70,width:2),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.3),blurRadius:8,offset:const Offset(0,4))]),child:Stack(alignment:Alignment.center,children:[Icon(motifs[index%motifs.length],size:size*.62,color:Colors.white.withOpacity(.8)),Positioned(left:5,top:5,child:Icon(Icons.circle,size:6,color:Colors.white.withOpacity(.7))),Positioned(right:5,bottom:5,child:Icon(Icons.diamond,size:8,color:Colors.amber.shade100))]));}
+  @override Widget build(BuildContext context){final motifs=[Icons.grid_4x4_rounded,Icons.diamond_rounded,Icons.castle_rounded,Icons.blur_circular_rounded,Icons.hexagon_rounded,Icons.texture_rounded,Icons.spa_rounded,Icons.dashboard_rounded,Icons.account_balance_rounded,Icons.bolt_rounded,Icons.waves_rounded,Icons.auto_awesome_rounded,Icons.forest_rounded,Icons.ac_unit_rounded,Icons.architecture_rounded,Icons.hive_rounded,Icons.pentagon_rounded,Icons.terrain_rounded,Icons.window_rounded,Icons.mosaic_rounded];return Container(width:size,height:size,decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:_CustomizationStudioScreenState._backgrounds[index%5]),border:Border.all(color:Colors.white70,width:2),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.3),blurRadius:8,offset:const Offset(0,4))]),child:Stack(alignment:Alignment.center,children:[Icon(motifs[index%motifs.length],size:size*.62,color:Colors.white.withOpacity(.8)),Positioned(left:5,top:5,child:Icon(Icons.circle,size:6,color:Colors.white.withOpacity(.7))),Positioned(right:5,bottom:5,child:Icon(Icons.diamond,size:8,color:Colors.amber.shade100))]));}
 }
 class _TokenPreview extends StatelessWidget {final int index;final double size;const _TokenPreview({required this.index,required this.size});@override Widget build(BuildContext context){final icons=[Icons.circle,Icons.workspace_premium,Icons.diamond,Icons.shield,Icons.smart_toy,Icons.pets,Icons.toys,Icons.shield_moon,Icons.rocket_launch,Icons.star,Icons.local_florist,Icons.crystal_ball,Icons.settings,Icons.king_bed,Icons.sports_martial_arts,Icons.public,Icons.local_fire_department,Icons.explore,Icons.castle,Icons.military_tech];return Container(width:size,height:size,decoration:BoxDecoration(shape:index%3==0?BoxShape.circle:BoxShape.rectangle,borderRadius:index%3==0?null:BorderRadius.circular(index%2==0?8:22),gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Colors.white,_CustomizationStudioScreenState._backgrounds[index%5][1],_CustomizationStudioScreenState._backgrounds[index%5][0]]),border:Border.all(color:Colors.white,width:2),boxShadow:[BoxShadow(color:_CustomizationStudioScreenState._backgrounds[index%5][1].withOpacity(.5),blurRadius:8,offset:const Offset(0,4))]),child:Icon(icons[index],color:Colors.white,size:size*.55));}}
 class _DicePreview extends StatelessWidget {final int index;final double size;const _DicePreview({required this.index,required this.size});@override Widget build(BuildContext context){return Transform.rotate(angle:(index%5-2)*.07,child:Container(width:size,height:size,decoration:BoxDecoration(borderRadius:BorderRadius.circular(index%4==0?size*.35:10),gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Colors.white,_CustomizationStudioScreenState._backgrounds[index%5][1],_CustomizationStudioScreenState._backgrounds[index%5][0]]),border:Border.all(color:Colors.white,width:index%3==0?3:1.5),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.4),blurRadius:8,offset:const Offset(0,4))]),child:Center(child:Icon(index%2==0?Icons.apps_rounded:Icons.casino_rounded,color:Colors.white,size:size*.6))));}}
