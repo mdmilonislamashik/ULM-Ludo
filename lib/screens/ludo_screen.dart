@@ -112,12 +112,6 @@ class _LudoScreenState extends State<LudoScreen> {
     // Seat numbering follows the board clockwise:
     // bottom-left (blue) -> bottom-right (red) -> top-right (yellow) -> top-left (green).
     const clockwiseSeats = ['blue', 'red', 'yellow', 'green'];
-    final preferredSeatIndex = clockwiseSeats.indexOf(widget.preferredColor);
-    final startSeatIndex = preferredSeatIndex < 0 ? 0 : preferredSeatIndex;
-    final clockwiseFromPreferred = List<String>.generate(
-      clockwiseSeats.length,
-      (index) => clockwiseSeats[(startSeatIndex + index) % clockwiseSeats.length],
-    );
     final activeSeatCount = widget.isComputerMode
         ? _selectedTotalPlayers.clamp(2, 4).toInt()
         : widget.allPlayers.length.clamp(1, 4).toInt();
