@@ -171,7 +171,8 @@ class _LudoScreenState extends State<LudoScreen> {
     Icons.diamond_rounded, Icons.auto_awesome_rounded, Icons.brightness_5_rounded,
     Icons.favorite_rounded, Icons.bolt_rounded, Icons.spa_rounded, Icons.eco_rounded,
     Icons.catching_pokemon, Icons.workspace_premium_rounded, Icons.circle_rounded,
-    Icons.hexagon_rounded, Icons.pets_rounded, Icons.park_rounded,
+    Icons.hexagon_rounded, Icons.pets_rounded, Icons.park_rounded, Icons.snowing,
+    Icons.wb_twilight_rounded, Icons.rocket_launch_rounded, Icons.shield_rounded, Icons.crown_rounded,
   ];
   IconData _customIcon(int category) => _customTrackIcons[_customIndex(category) % _customTrackIcons.length];
 
@@ -1674,8 +1675,7 @@ class _LudoScreenState extends State<LudoScreen> {
                     34: Color(0xFFE74747), 47: Color(0xFF268BEA),
                   };
                   if (trackIndex >= 0) {
-                    final themeColor = _customBoardColor(_customIndex(0));
-                    bg = Color.lerp(const Color(0xFFE7EDF6), themeColor, .58)!;
+                    bg = const Color(0xFFE7EDF6);
                     if (safeCellColors.containsKey(trackIndex)) {
                       bg = safeCellColors[trackIndex]!;
                     }
@@ -1821,7 +1821,8 @@ class _LudoScreenState extends State<LudoScreen> {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
+        shape: BoxShape.rectangle,
+        borderRadius: BorderRadius.circular(size * ([.50, .24, .12, .38, .18][_customIndex(2) % 5])),
         border: Border.all(
           color: enableGlow ? const Color(0xFFFFFFFF) : Colors.white.withOpacity(.72),
           width: enableGlow ? 2.0 : 1.0,
@@ -1865,6 +1866,7 @@ class _LudoScreenState extends State<LudoScreen> {
           Positioned(top: size * .12, left: size * .39,
             child: Container(width: size * .12, height: size * .09,
               decoration: BoxDecoration(color: Colors.white.withOpacity(.9), borderRadius: BorderRadius.circular(size)))),
+          Center(child: Icon([Icons.circle, Icons.star_rounded, Icons.diamond_rounded, Icons.shield_rounded, Icons.auto_awesome_rounded, Icons.crown_rounded, Icons.bolt_rounded, Icons.spa_rounded, Icons.hexagon_rounded, Icons.pets_rounded, Icons.rocket_launch_rounded, Icons.workspace_premium_rounded, Icons.local_florist_rounded, Icons.public_rounded, Icons.settings_rounded, Icons.castle_rounded, Icons.waves_rounded, Icons.local_fire_department_rounded, Icons.explore_rounded, Icons.military_tech_rounded][_customIndex(2) % 20], color: Colors.white.withOpacity(.82), size: size * .27)),
         ],
       ),
     );
