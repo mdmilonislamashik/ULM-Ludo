@@ -82,6 +82,7 @@ class _LudoScreenState extends State<LudoScreen> {
   final Map<String, Offset> _visualTokenCells = <String, Offset>{};
   Timer? _yardAnimationTimer;
   double _yardAnimationPhase = 0;
+  Map<String, dynamic> _customization = <String, dynamic>{};
   // Per-player streak: the third consecutive six forfeits the current turn.
   final Map<int, int> _consecutiveSixesByTurn = {};
 
@@ -89,6 +90,7 @@ class _LudoScreenState extends State<LudoScreen> {
   void initState() {
     super.initState();
     unawaited(_loadSoundPreference());
+    unawaited(_loadCustomization());
     // Keep the match immersive; responsive layout uses the full available viewport.
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _yardAnimationTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
@@ -153,6 +155,75 @@ class _LudoScreenState extends State<LudoScreen> {
       if (widget.isComputerMode && !_isMyTurn) _scheduleComputerTurn();
     }
   }
+
+  Future<void> _loadCustomization() async {
+    final value = await GuestDataService.loadCustomization();
+    if (mounted) setState(() => _customization = value);
+  }
+
+  int _customIndex(int category) => (_customization['c$category'] as int?) ?? 0;
+  Color _customBoardColor(int index) {
+    const palettes = <List<Color>>[
+      [Color(0xFF5B3A25), Color(0xFFD5A66B), Color(0xFF70452D)],
+      [Color(0xFF64748B), Color(0xFFE2E8F0), Color(0xFF334155)],
+      [Color(0xFF7C3AED), Color(0xFFC4B5FD), Color(0xFF4C1D95)],
+      [Color(0xFF0F766E), Color(0xFF99F6E4), Color(0xFF134E4A)],
+      [Color(0xFF0E7490), Color(0xFFA5F3FC), Color(0xFF164E63)],
+      [Color(0xFF854D0E), Color(0xFFFDE68A), Color(0xFF713F12)],
+      [Color(0xFF166534), Color(0xFFBBF7D0), Color(0xFF14532D)],
+      [Color(0xFF9D174D), Color(0xFFFBCFE8), Color(0xFF831843)],
+      [Color(0xFF1D4ED8), Color(0xFFBFDBFE), Color(0xFF1E3A8A)],
+      [Color(0xFF4338CA), Color(0xFFC7D2FE), Color(0xFF312E81)],
+      [Color(0xFF475569), Color(0xFFE2E8F0), Color(0xFF1E293B)],
+      [Color(0xFF6B21A8), Color(0xFFE9D5FF), Color(0xFF581C87)],
+      [Color(0xFF0F766E), Color(0xFFCCFBF1), Color(0xFF115E59)],
+      [Color(0xFFB45309), Color(0xFFFFEDD5), Color(0xFF7C2D12)],
+      [Color(0xFF78716C), Color(0xFFE7E5E4), Color(0xFF44403C)],
+      [Color(0xFF0369A1), Color(0xFFBAE6FD), Color(0xFF0C4A6E)],
+      [Color(0xFF6D28D9), Color(0xFFEDE9FE), Color(0xFF4C1D95)],
+      [Color(0xFF15803D), Color(0xFFDCFCE7), Color(0xFF14532D)],
+      [Color(0xFFBE185D), Color(0xFFFCE7F3), Color(0xFF831843)],
+      [Color(0xFF1E40AF), Color(0xFFDBEAFE), Color(0xFF172554)],
+    ];
+    return palettes[index % palettes.length][1];
+  }
+  Color _customMotionTint(int index) {
+    final hue = (index * 36.0 + _yardAnimationPhase * 18) % 360;
+    return HSLColor.fromAHSL(1, hue, .42, .78).toColor();
+  }
+  List<Color> _customMotionPalette(int index) {
+    const scenes = <List<Color>>[
+      [Color(0xFF152A54), Color(0xFF6551A4), Color(0xFF159E9A)],
+      [Color(0xFF3A1D54), Color(0xFFB24C79), Color(0xFFFFB66B)],
+      [Color(0xFF123B35), Color(0xFF29866C), Color(0xFFA4D68B)],
+      [Color(0xFF18304A), Color(0xFF397DA5), Color(0xFF8CD7E8)],
+      [Color(0xFF422B22), Color(0xFF9A633D), Color(0xFFE4B77C)],
+      [Color(0xFF24304A), Color(0xFF7885A5), Color(0xFFC4D2E8)],
+      [Color(0xFF401E36), Color(0xFF9B416D), Color(0xFFE3A2BD)],
+      [Color(0xFF203A24), Color(0xFF4F8751), Color(0xFFC1D98A)],
+      [Color(0xFF3A2B16), Color(0xFFAA7A2C), Color(0xFFEFD48A)],
+      [Color(0xFF18213B), Color(0xFF374F83), Color(0xFF9C83D5)],
+    ];
+    final colors = scenes[index % scenes.length];
+    final shift = .5 + .5 * sin(_yardAnimationPhase);
+    return [Color.lerp(colors[0], colors[1], shift * .28)!, colors[1], Color.lerp(colors[2], colors[0], shift * .22)!];
+  }
+  static const List<IconData> _customTrackIcons = [
+    Icons.local_florist_rounded, Icons.star_rounded, Icons.diamond_rounded,
+    Icons.auto_awesome_rounded, Icons.brightness_5_rounded, Icons.favorite_rounded,
+    Icons.bolt_rounded, Icons.spa_rounded, Icons.eco_rounded, Icons.catching_pokemon,
+    Icons.workspace_premium_rounded, Icons.hexagon_rounded, Icons.pets_rounded,
+    Icons.park_rounded, Icons.snowing, Icons.wb_twilight_rounded,
+    Icons.rocket_launch_rounded, Icons.shield_rounded, Icons.sports_esports_rounded,
+    Icons.public_rounded,
+  ];
+  static const List<IconData> _customDecorationIcons = [
+    Icons.park, Icons.diamond, Icons.workspace_premium, Icons.stars, Icons.auto_awesome,
+    Icons.cloud, Icons.waves, Icons.grid_on, Icons.local_florist, Icons.pets,
+    Icons.hexagon, Icons.account_balance, Icons.ac_unit, Icons.blur_circular, Icons.circle,
+    Icons.settings, Icons.texture, Icons.pets, Icons.explore, Icons.shield,
+  ];
+  IconData _customIcon(int category) => _customTrackIcons[_customIndex(category) % _customTrackIcons.length];
 
   Future<void> _loadSoundPreference() async {
     final enabled = await GuestDataService.loadSoundEnabled();
@@ -1269,6 +1340,7 @@ class _LudoScreenState extends State<LudoScreen> {
               errorBuilder: (_, __, ___) => DecoratedBox(decoration: BoxDecoration(
                 gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
                   colors: [Color.lerp(Colors.white, accent, .2)!, accent, Color.lerp(accent, Colors.black, .35)!])))),
+            DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment(-1 + 2 * ((_yardAnimationPhase % 6.28) / 6.28), -1), end: Alignment(1, 1), colors: _customMotionPalette(_customIndex(1)), stops: const [0,.55,1]))),
             DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
               begin: Alignment.topLeft, end: Alignment.bottomRight,
               colors: [accent.withOpacity(.48), accent.withOpacity(.68), Color.lerp(accent, Colors.black, .55)!.withOpacity(.78)]))),
@@ -1314,13 +1386,15 @@ class _LudoScreenState extends State<LudoScreen> {
         5: [Offset(.27, .27), Offset(.73, .27), Offset(.5, .5), Offset(.27, .73), Offset(.73, .73)],
         6: [Offset(.27, .25), Offset(.27, .5), Offset(.27, .75), Offset(.73, .25), Offset(.73, .5), Offset(.73, .75)],
       };
-      final faceColor = Color.lerp(Colors.white, accent, .10 + shade * .24)!;
+      const diceFinishes = [Color(0xFFF8FAFF), Color(0xFFE9D9B7), Color(0xFFD7E7F5), Color(0xFFE6D9F5), Color(0xFFD5E4DC), Color(0xFFF1D7D1), Color(0xFFD9C5A5), Color(0xFFB9D4D8), Color(0xFFE6C8D8), Color(0xFFC8D0E8), Color(0xFFD6D0C4), Color(0xFFB8C6D9), Color(0xFFE9D8A6), Color(0xFFC4DCCB), Color(0xFFD9C4F1), Color(0xFFE0B7A7), Color(0xFFBFC9D2), Color(0xFFE4E7EC), Color(0xFFB8D7C9), Color(0xFFF0D4A8)];
+      final finish = diceFinishes[_customIndex(3) % diceFinishes.length];
+      final faceColor = Color.lerp(finish, accent, .06 + shade * .12)!;
       final pipSize = size * .165;
       return Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(size * .19),
+          borderRadius: BorderRadius.circular(size * ([.12, .28, .38, .08, .22, .16, .32, .10, .42, .20, .05, .34, .18, .46, .14, .25, .07, .39, .21, .30][_customIndex(3) % 20])),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -1650,10 +1724,16 @@ class _LudoScreenState extends State<LudoScreen> {
                     34: Color(0xFFE74747), 47: Color(0xFF268BEA),
                   };
                   if (trackIndex >= 0) {
-                    bg = const Color(0xFFE7EDF6);
+                    // The selected board material changes every ordinary path tile,
+                    // not only its corner radius. Safe tiles retain player identity.
+                    bg = Color.lerp(const Color(0xFFE7EDF6), _customBoardColor(_customIndex(0)), .48)!;
                     if (safeCellColors.containsKey(trackIndex)) {
                       bg = safeCellColors[trackIndex]!;
                     }
+                  }
+                  // The selected animated scene subtly washes the complete board surface.
+                  if (trackIndex >= 0 && !safeCellColors.containsKey(trackIndex)) {
+                    bg = Color.lerp(bg, _customMotionTint(_customIndex(1)), .10)!;
                   }
                   for (final lane in _homeLanes.entries) {
                     if (lane.value.any(
@@ -1682,7 +1762,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           : LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
                               colors: [Color.lerp(bg, Colors.white, isTrackCell ? .72 : .25)!, bg,
                                 Color.lerp(bg, Colors.black, isTrackCell ? .08 : .12)!]),
-                      borderRadius: BorderRadius.circular(isTrackCell ? 3 : 1),
+                      borderRadius: BorderRadius.circular(isTrackCell ? ([1.0, 2.0, 3.2, 4.5, 1.4, 2.8, 5.0, 1.8, 3.8, 2.4, 4.2, 1.2, 3.0, 5.5, 2.2, 4.8, 1.6, 3.5, 2.6, 4.0][_customIndex(0) % 20]) : 1),
                       border: Border.all(
                         color: isHomeArea ? Colors.transparent : Color.lerp(cellAccent, const Color(0xFF69758A), .35)!,
                         width: isHomeArea ? 0 : .55,
@@ -1701,13 +1781,13 @@ class _LudoScreenState extends State<LudoScreen> {
                           Stack(
                             alignment: Alignment.center,
                             children: [
-                              Icon(Icons.filter_vintage_rounded,
+                              Icon(_customIcon(4),
                                 size: cellSize * .34,
                                 color: const Color(0xFF8793B0).withOpacity(.42),
                                 shadows: const [Shadow(color: Colors.white, blurRadius: 1, offset: Offset(-.6, -.6))]),
-                              Icon(Icons.filter_vintage_rounded,
+                              Icon(_customIcon(4),
                                 size: cellSize * .29,
-                                color: const Color(0xFFB7A6D8).withOpacity(.88),
+                                color: const Color(0xFFB7A6D8).withOpacity(.92),
                                 shadows: const [Shadow(color: Color(0x66504B70), blurRadius: 1.5, offset: Offset(0, 1))]),
                               Container(
                                 width: cellSize * .075,
@@ -1738,7 +1818,7 @@ class _LudoScreenState extends State<LudoScreen> {
                             child: Stack(
                               alignment: Alignment.center,
                               children: [
-                                Icon(Icons.local_florist_rounded,
+                                Icon(_customIcon(5),
                                   size: cellSize * .39,
                                   color: Color.lerp(safeCellColors[trackIndex]!, Colors.white, .24)!,
                                   shadows: const [
@@ -1769,7 +1849,7 @@ class _LudoScreenState extends State<LudoScreen> {
                               border: Border.all(color: Colors.white, width: 1.5),
                               boxShadow: const [BoxShadow(color: Color(0x665A3B08), blurRadius: 8, offset: Offset(1, 3))],
                             ),
-                            child: const Icon(Icons.workspace_premium_rounded, color: Color(0xFF74450C), size: 25),
+                            child: Icon(_customDecorationIcons[_customIndex(6) % _customDecorationIcons.length], color: const Color(0xFF74450C), size: 25),
                           ),
                       ],
                     ),
@@ -1796,7 +1876,8 @@ class _LudoScreenState extends State<LudoScreen> {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
+        shape: [0, 4, 8, 12, 16].contains(_customIndex(2) % 20) ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: [0, 4, 8, 12, 16].contains(_customIndex(2) % 20) ? null : BorderRadius.circular(size * ([.18, .24, .12, .38, .30, .08, .44, .15, .26, .34, .10, .40, .20, .32, .06, .36, .22, .48, .14, .28][_customIndex(2) % 20])),
         border: Border.all(
           color: enableGlow ? const Color(0xFFFFFFFF) : Colors.white.withOpacity(.72),
           width: enableGlow ? 2.0 : 1.0,
@@ -1840,6 +1921,7 @@ class _LudoScreenState extends State<LudoScreen> {
           Positioned(top: size * .12, left: size * .39,
             child: Container(width: size * .12, height: size * .09,
               decoration: BoxDecoration(color: Colors.white.withOpacity(.9), borderRadius: BorderRadius.circular(size)))),
+          Center(child: Icon([Icons.circle, Icons.star_rounded, Icons.diamond_rounded, Icons.shield_rounded, Icons.auto_awesome_rounded, Icons.workspace_premium_rounded, Icons.bolt_rounded, Icons.spa_rounded, Icons.hexagon_rounded, Icons.pets_rounded, Icons.rocket_launch_rounded, Icons.workspace_premium_rounded, Icons.local_florist_rounded, Icons.public_rounded, Icons.settings_rounded, Icons.castle_rounded, Icons.waves_rounded, Icons.local_fire_department_rounded, Icons.explore_rounded, Icons.military_tech_rounded][_customIndex(2) % 20], color: Colors.white.withOpacity(.82), size: size * .27)),
         ],
       ),
     );
