@@ -4,13 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:online_ludo/main.dart';
 
 void main() {
-  testWidgets('home screen shows ULM branding and all play modes', (tester) async {
+  testWidgets('3D cover opens the existing home screen', (tester) async {
     tester.view.physicalSize = const Size(941, 424);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const MyApp());
+
+    expect(find.text('ULM LUDO'), findsOneWidget);
+    expect(find.text('খেলা শুরু করুন'), findsOneWidget);
+    expect(find.text('আপনার নাম'), findsNothing);
+
+    await tester.tap(find.text('খেলা শুরু করুন'));
+    await tester.pumpAndSettle();
 
     expect(find.text('ULM Ludo Online'), findsOneWidget);
     expect(find.text('গেম লবি'), findsNothing);
@@ -21,8 +28,11 @@ void main() {
     expect(find.text('আপনার নাম'), findsOneWidget);
   });
 
-  testWidgets('feature hub opens from the compact menu', (tester) async {
+  testWidgets('feature hub opens from the compact menu after entering', (tester) async {
     await tester.pumpWidget(const MyApp());
+
+    await tester.tap(find.text('খেলা শুরু করুন'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('মেনু খুলুন'));
     await tester.pumpAndSettle();
