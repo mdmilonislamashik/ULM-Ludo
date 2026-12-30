@@ -25,6 +25,7 @@ class MyApp extends StatelessWidget {
   }
 }
 
+// Animated welcome screen; the existing game lobby remains the next route.
 class LudoCoverPage extends StatefulWidget {
   const LudoCoverPage({super.key});
 
