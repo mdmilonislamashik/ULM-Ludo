@@ -445,8 +445,7 @@ class _LudoScreenState extends State<LudoScreen> {
           _gameFinished = true;
           _statusMessage = _winnerColors.asMap().entries
               .map((entry) => '${entry.key == 0 ? '🥇 প্রথম' : entry.key == 1 ? '🥈 দ্বিতীয়' : '🥉 তৃতীয়'}: ${_winnerMessageForColor(entry.value).replaceAll('🏆 ', '').replaceAll(' জিতেছে!', '')}')
-              .join('
-');
+              .join('\\n');
         });
         unawaited(GuestDataService.clearGame());
         return;
