@@ -1009,6 +1009,34 @@ class _LudoScreenState extends State<LudoScreen> {
                           ],
                         ),
                       ),
+                      if (_winnerColors.isNotEmpty) ...[
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(top: 9, bottom: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF202344),
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(color: const Color(0xFFFFD77A), width: 1.1),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('🏆 বিজয়ীদের তালিকা',
+                                style: TextStyle(color: Color(0xFFFFD77A), fontWeight: FontWeight.w900, fontSize: 12)),
+                              const SizedBox(height: 5),
+                              for (var i = 0; i < _winnerColors.length; i++)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 2),
+                                  child: Text(
+                                    '${i == 0 ? '🥇 প্রথম স্থান' : i == 1 ? '🥈 দ্বিতীয় স্থান' : '🥉 তৃতীয় স্থান'}  •  ${_winnerMessageForColor(_winnerColors[i]).replaceAll('🏆 ', '').replaceAll(' জিতেছে!', '')}',
+                                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
                       if (_gameFinished) ...[
                         AnimatedScale(
                           scale: _gameFinished ? 1 : .7,
@@ -1269,7 +1297,8 @@ class _LudoScreenState extends State<LudoScreen> {
         !_isRolling &&
         !_hasRolledDice &&
         !_isAwaitingDiceResult &&
-        !_gameFinished;
+        !_gameFinished &&
+        !_winnerColors.contains(color);
     final accent = _colorFor(color);
     final size = (cellSize * .46).clamp(22.0, 37.0);
     final progress = isThisDiceRolling ? _diceRollProgress : 0.0;
