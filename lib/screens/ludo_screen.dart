@@ -112,29 +112,26 @@ class _LudoScreenState extends State<LudoScreen> {
     // Seat numbering follows the board clockwise:
     // bottom-left (blue) -> bottom-right (red) -> top-right (yellow) -> top-left (green).
     const clockwiseSeats = ['blue', 'red', 'yellow', 'green'];
-    final preferredSeatIndex = clockwiseSeats.indexOf(widget.preferredColor);
-    final startSeatIndex = preferredSeatIndex < 0 ? 0 : preferredSeatIndex;
-    final clockwiseFromPreferred = List<String>.generate(
-      clockwiseSeats.length,
-      (index) => clockwiseSeats[(startSeatIndex + index) % clockwiseSeats.length],
-    );
-    final availableColors = widget.playerColors == null
-        ? clockwiseFromPreferred
-        : clockwiseFromPreferred.where(widget.playerColors!.contains).toList();
     final activeSeatCount = widget.isComputerMode
         ? _selectedTotalPlayers.clamp(2, 4).toInt()
         : widget.allPlayers.length.clamp(1, 4).toInt();
-    colorsList = availableColors.take(activeSeatCount).toList();
 
-    // In a two-player computer match, keep the opposite-corner rule as a
-    // fallback only when no explicit opponent seat was supplied.
-    if (widget.isComputerMode &&
-        _selectedTotalPlayers == 2 &&
-        widget.playerColors == null) {
+    if (activeSeatCount == 2) {
+      // Two-player games always use opposite corners:
+      // P1 (blue) faces P3 (yellow), and P2 (red) faces P4 (green).
+      // The chosen human seat stays first in the turn list; the opponent
+      // occupies its opposite corner, never the adjacent P2/P3 seat.
+      final humanSeat = clockwiseSeats.contains(widget.preferredColor)
+          ? widget.preferredColor
+          : 'blue';
       colorsList = [
-        widget.preferredColor,
-        oppositeCorner[widget.preferredColor] ?? 'yellow',
+        humanSeat,
+        oppositeCorner[humanSeat]!,
       ];
+    } else {
+      // Four-player matches always rotate in board-number order:
+      // P1 blue -> P2 red -> P3 yellow -> P4 green.
+      colorsList = clockwiseSeats;
     }
 
     // অল প্লেয়ার লিস্টে নিজের পজিশন অনুযায়ী কালার নির্ধারণ
@@ -230,9 +227,15 @@ class _LudoScreenState extends State<LudoScreen> {
 
   int _playerIndexForColor(String color) => colorsList.indexOf(color);
 
+  int _playerNumberForColor(String color) {
+    const clockwiseSeats = ['blue', 'red', 'yellow', 'green'];
+    final seatIndex = clockwiseSeats.indexOf(color);
+    return seatIndex < 0 ? 1 : seatIndex + 1;
+  }
+
   String _winnerMessageForColor(String color) {
     final playerIndex = _playerIndexForColor(color);
-    final playerNumber = playerIndex < 0 ? 1 : playerIndex + 1;
+    final playerNumber = _playerNumberForColor(color);
     final playerName = playerIndex >= 0 && playerIndex < widget.allPlayers.length
         ? widget.allPlayers[playerIndex]
         : 'প্লেয়ার $playerNumber';
@@ -1235,7 +1238,7 @@ class _LudoScreenState extends State<LudoScreen> {
 
 
   Widget _buildCornerDice(String color, double cellSize) {
-    final playerNumber = colorsList.indexOf(color) + 1;
+    final playerNumber = _playerNumberForColor(color);
     final playerTag = playerNumber > 0 ? 'P$playerNumber' : '—';
     final isCurrentPlayer = colorsList.contains(color) && color == _activeTurnColor;
     final isThisDiceRolling = _isRolling && _rollingDiceColor == color;
@@ -1246,7 +1249,7 @@ class _LudoScreenState extends State<LudoScreen> {
         !_isAwaitingDiceResult &&
         !_gameFinished;
     final accent = _colorFor(color);
-    final size = max(22.0, cellSize * .52);
+    final size = (cellSize * .42).clamp(20.0, 34.0);
     final progress = isThisDiceRolling ? _diceRollProgress : 0.0;
     final shownValue = _diceValuesByColor[color] ?? 1;
     final settledValue = isThisDiceRolling ? shownValue : (_hasVisibleDiceResult && isCurrentPlayer ? _diceValue : shownValue);
@@ -1345,7 +1348,7 @@ class _LudoScreenState extends State<LudoScreen> {
         : 0.0;
 
     return SizedBox(
-      width: max(68.0, size * 1.30),
+      width: max(56.0, size * 1.20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1368,28 +1371,48 @@ class _LudoScreenState extends State<LudoScreen> {
                   ..rotateY(rollY)
                   ..rotateZ(rollZ),
                 child: SizedBox(
-                  width: size,
-                  height: size,
+                  width: size + size * .16,
+                  height: size + size * .16,
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      // Six cube faces provide visible depth while the die tumbles.
-                      for (final cubeFace in <(int, double, double)>[
-                        (settledValue, 0, 0),
-                        (1 + (settledValue % 6), 0, pi),
-                        (1 + ((settledValue + 1) % 6), 0, pi / 2),
-                        (1 + ((settledValue + 3) % 6), 0, -pi / 2),
-                        (1 + ((settledValue + 2) % 6), -pi / 2, 0),
-                        (1 + ((settledValue + 4) % 6), pi / 2, 0),
-                      ])
-                        Transform(
-                          alignment: Alignment.center,
-                          transform: Matrix4.identity()
-                            ..rotateX(cubeFace.$2)
-                            ..rotateY(cubeFace.$3)
-                            ..translate(0.0, 0.0, size * .5),
-                          child: face(cubeFace.$1),
+                      // Extruded lower/right body gives the die visible thickness.
+                      Positioned(
+                        left: size * .105,
+                        top: size * .105,
+                        child: Container(
+                          width: size,
+                          height: size,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(size * .19),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color.lerp(accent, Colors.black, .22)!,
+                                Color.lerp(accent, Colors.black, .68)!,
+                              ],
+                            ),
+                            border: Border.all(
+                              color: Color.lerp(accent, Colors.black, .72)!,
+                              width: max(1.0, size * .035),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(.42),
+                                blurRadius: size * .16,
+                                offset: Offset(0, size * .08),
+                              ),
+                            ],
+                          ),
                         ),
+                      ),
+                      // Front face always carries the exact rolled value.
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        child: face(settledValue),
+                      ),
                     ],
                   ),
                 ),
@@ -1399,8 +1422,8 @@ class _LudoScreenState extends State<LudoScreen> {
           ),
           const SizedBox(height: 3),
           SizedBox(
-            width: 68,
-            height: 23,
+            width: 56,
+            height: 21,
             child: ElevatedButton(
               onPressed: isEnabled ? _handleDiceRoll : null,
               style: ElevatedButton.styleFrom(
@@ -1435,7 +1458,7 @@ class _LudoScreenState extends State<LudoScreen> {
           ),
           const SizedBox(height: 2),
           Container(
-            constraints: const BoxConstraints(minWidth: 68, minHeight: 20),
+            constraints: const BoxConstraints(minWidth: 56, minHeight: 18),
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
@@ -1458,7 +1481,7 @@ class _LudoScreenState extends State<LudoScreen> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: isCurrentPlayer ? const Color(0xFF9CFFD7) : Colors.white60,
-                fontSize: 11,
+                fontSize: 9.5,
                 fontWeight: FontWeight.w900,
               ),
             ),
