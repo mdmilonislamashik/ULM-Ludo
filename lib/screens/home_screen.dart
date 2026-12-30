@@ -633,7 +633,6 @@ class _HomeCustomizer extends StatelessWidget {
   };
   @override
   Widget build(BuildContext context) {
-    const themes = <String, String>{'royal':'রয়্যাল', 'nature':'নেচার', 'ocean':'ওশান', 'galaxy':'গ্যালাক্সি'};
     return Container(
       padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(color: const Color(0xFF202247), borderRadius: BorderRadius.circular(20),
