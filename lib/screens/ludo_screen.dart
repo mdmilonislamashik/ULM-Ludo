@@ -217,10 +217,24 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   String get _activeLocalPlayer =>
-      widget.allPlayers[_currentTurnIndex];
+      widget.allPlayers[_currentTurnIndex % widget.allPlayers.length];
 
   String get _activeTurnColor =>
       colorsList[_currentTurnIndex % colorsList.length];
+
+  int _playerIndexForColor(String color) => colorsList.indexOf(color);
+
+  String _winnerMessageForColor(String color) {
+    final playerIndex = _playerIndexForColor(color);
+    final playerNumber = playerIndex < 0 ? 1 : playerIndex + 1;
+    final playerName = playerIndex >= 0 && playerIndex < widget.allPlayers.length
+        ? widget.allPlayers[playerIndex]
+        : 'প্লেয়ার $playerNumber';
+    if (widget.isComputerMode && playerIndex == 0) {
+      return '🏆 অভিনন্দন! আপনি জিতেছেন!';
+    }
+    return '🏆 প্লেয়ার $playerNumber ($playerName) জিতেছে!';
+  }
 
   bool _hasAnyMove(String color, int dice) =>
       List.generate(4, (i) => i).any((i) => _isGutiMovable(color, i, dice));
@@ -265,7 +279,7 @@ class _LudoScreenState extends State<LudoScreen> {
   void _advanceLocalTurn() {
     if (!mounted || _gameFinished) return;
     setState(() {
-      _currentTurnIndex = (_currentTurnIndex + 1) % widget.allPlayers.length;
+      _currentTurnIndex = (_currentTurnIndex + 1) % colorsList.length;
       _isMyTurn = widget.isLocalMultiplayer || _currentTurnIndex == 0;
       myColor = _activeTurnColor;
       _hasRolledDice = false;
@@ -383,9 +397,7 @@ class _LudoScreenState extends State<LudoScreen> {
     if (_gutiPositions[color]!.every((position) => position == maxPosition)) {
       setState(() {
         _gameFinished = true;
-        _statusMessage = color == myColor
-            ? 'অভিনন্দন! আপনি গেম জিতেছেন! 🏆'
-            : '${_activeLocalPlayer} গেম জিতেছে!';
+        _statusMessage = _winnerMessageForColor(color);
       });
       // A completed match should not remain in the Resume card.
       unawaited(GuestDataService.clearGame());
@@ -1217,6 +1229,7 @@ class _LudoScreenState extends State<LudoScreen> {
 
 
   Widget _buildCornerDice(String color, double cellSize) {
+    final playerNumber = colorsList.indexOf(color) + 1;
     final isCurrentPlayer = colorsList.contains(color) && color == _activeTurnColor;
     final isThisDiceRolling = _isRolling && _rollingDiceColor == color;
     final isEnabled = isCurrentPlayer &&
@@ -1448,9 +1461,9 @@ class _LudoScreenState extends State<LudoScreen> {
             child: Text(
               isCurrentPlayer
                   ? (isThisDiceRolling
-                      ? 'ঘুরছে...'
-                      : (_hasVisibleDiceResult ? 'দান: $settledValue' : 'আপনার ডাইস'))
-                  : 'অপেক্ষা করুন',
+                      ? 'P$playerNumber • ঘুরছে'
+                      : (_hasVisibleDiceResult ? 'P$playerNumber • দান: $settledValue' : 'P$playerNumber • আপনার পালা'))
+                  : 'P$playerNumber • অপেক্ষা',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -1510,13 +1523,36 @@ class _LudoScreenState extends State<LudoScreen> {
                   onTap: () => _onGutiTap(color, i),
                   child: Center(
                     child: AnimatedScale(
-                      scale: _celebratingTokenKey == '$color-$i' ? 1.42 : (canTap ? 1.12 : 1.0),
+                      scale: _celebratingTokenKey == '$color-$i'
+                          ? 1.42
+                          : (canTap ? 1.22 + .045 * (.5 + .5 * sin(_yardAnimationPhase * 2)) : 1.0),
                       duration: const Duration(milliseconds: 180),
                       curve: Curves.easeOutBack,
-                      child: _build3DGuti(
-                        _colorFor(color),
-                        size: tokenSize,
-                        enableGlow: canTap || _celebratingTokenKey == '$color-$i',
+                      child: Stack(
+                        alignment: Alignment.center,
+                        clipBehavior: Clip.none,
+                        children: [
+                          if (canTap)
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              width: tokenSize * 1.58,
+                              height: tokenSize * 1.58,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0xFF8FFFF0).withOpacity(.20 + .16 * (.5 + .5 * sin(_yardAnimationPhase * 2))),
+                                border: Border.all(color: const Color(0xFFBFFFF5), width: 1.8),
+                                boxShadow: [
+                                  BoxShadow(color: const Color(0xFF00F5C4).withOpacity(.78), blurRadius: 15, spreadRadius: 3),
+                                  BoxShadow(color: Colors.white.withOpacity(.62), blurRadius: 5, spreadRadius: 1),
+                                ],
+                              ),
+                            ),
+                          _build3DGuti(
+                            _colorFor(color),
+                            size: tokenSize,
+                            enableGlow: canTap || _celebratingTokenKey == '$color-$i',
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1644,11 +1680,17 @@ class _LudoScreenState extends State<LudoScreen> {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white.withOpacity(.72), width: 1),
+        border: Border.all(
+          color: enableGlow ? const Color(0xFFFFFFFF) : Colors.white.withOpacity(.72),
+          width: enableGlow ? 2.0 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(color: Colors.black.withOpacity(.48), blurRadius: 4, offset: const Offset(1.5, 3)),
           BoxShadow(color: Color.lerp(color, Colors.white, .38)!.withOpacity(.35), blurRadius: 2, offset: const Offset(-1, -1)),
-          if (enableGlow) BoxShadow(color: const Color(0xFF8FFFF0).withOpacity(.9), blurRadius: 11, spreadRadius: 2),
+          if (enableGlow) ...[
+            const BoxShadow(color: Color(0xFF00F5C4), blurRadius: 14, spreadRadius: 3),
+            const BoxShadow(color: Color(0xFFBFFFF5), blurRadius: 5, spreadRadius: 1),
+          ],
         ],
       ),
       child: Stack(
