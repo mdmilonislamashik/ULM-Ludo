@@ -1364,8 +1364,8 @@ class _LudoScreenState extends State<LudoScreen> {
                 alignment: Alignment.center,
                 transform: Matrix4.identity()
                   ..setEntry(3, 2, .0018)
-                  ..rotateX(restingX + rollX)
-                  ..rotateY(restingY + rollY)
+                  ..rotateX(rollX)
+                  ..rotateY(rollY)
                   ..rotateZ(rollZ),
                 child: SizedBox(
                   width: size,
