@@ -1695,6 +1695,31 @@ class _LudoScreenState extends State<LudoScreen> {
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
+                        // Tiny embossed flowers decorate ordinary white path cells.
+                        if (trackIndex >= 0 &&
+                            ![0, 8, 13, 21, 26, 34, 39, 47].contains(trackIndex))
+                          Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Icon(Icons.filter_vintage_rounded,
+                                size: cellSize * .34,
+                                color: const Color(0xFF8793B0).withOpacity(.42),
+                                shadows: const [Shadow(color: Colors.white, blurRadius: 1, offset: Offset(-.6, -.6))]),
+                              Icon(Icons.filter_vintage_rounded,
+                                size: cellSize * .29,
+                                color: const Color(0xFFB7A6D8).withOpacity(.88),
+                                shadows: const [Shadow(color: Color(0x66504B70), blurRadius: 1.5, offset: Offset(0, 1))]),
+                              Container(
+                                width: cellSize * .075,
+                                height: cellSize * .075,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: RadialGradient(colors: [Color(0xFFFFF4B5), Color(0xFFD99B38)]),
+                                ),
+                              ),
+                            ],
+                          ),
+                        // Entry-safe squares get a larger, player-colored flower medallion.
                         if (trackIndex >= 0 &&
                             [0, 8, 13, 21, 26, 34, 39, 47].contains(trackIndex))
                           Container(
@@ -1710,10 +1735,26 @@ class _LudoScreenState extends State<LudoScreen> {
                               border: Border.all(color: Colors.white.withOpacity(.9), width: 1),
                               boxShadow: const [BoxShadow(color: Color(0x665A3B08), blurRadius: 3, offset: Offset(1, 2))],
                             ),
-                            child: Icon(
-                              Icons.shield_rounded,
-                              size: cellSize * .36,
-                              color: const Color(0xFF76501A),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Icon(Icons.local_florist_rounded,
+                                  size: cellSize * .39,
+                                  color: Color.lerp(safeCellColors[trackIndex]!, Colors.white, .24)!,
+                                  shadows: const [
+                                    Shadow(color: Color(0x99000000), blurRadius: 2, offset: Offset(0, 1.5)),
+                                    Shadow(color: Color(0x88FFFFFF), blurRadius: 1, offset: Offset(-.7, -.7)),
+                                  ],
+                                ),
+                                Container(
+                                  width: cellSize * .10,
+                                  height: cellSize * .10,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: RadialGradient(colors: [Color(0xFFFFF9D7), Color(0xFFB87919)]),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         if (row == 7 && col == 7)
