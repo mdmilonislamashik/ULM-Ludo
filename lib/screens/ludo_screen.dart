@@ -191,13 +191,37 @@ class _LudoScreenState extends State<LudoScreen> {
     final hue = (index * 36.0 + _yardAnimationPhase * 18) % 360;
     return HSLColor.fromAHSL(1, hue, .42, .78).toColor();
   }
+  List<Color> _customMotionPalette(int index) {
+    const scenes = <List<Color>>[
+      [Color(0xFF152A54), Color(0xFF6551A4), Color(0xFF159E9A)],
+      [Color(0xFF3A1D54), Color(0xFFB24C79), Color(0xFFFFB66B)],
+      [Color(0xFF123B35), Color(0xFF29866C), Color(0xFFA4D68B)],
+      [Color(0xFF18304A), Color(0xFF397DA5), Color(0xFF8CD7E8)],
+      [Color(0xFF422B22), Color(0xFF9A633D), Color(0xFFE4B77C)],
+      [Color(0xFF24304A), Color(0xFF7885A5), Color(0xFFC4D2E8)],
+      [Color(0xFF401E36), Color(0xFF9B416D), Color(0xFFE3A2BD)],
+      [Color(0xFF203A24), Color(0xFF4F8751), Color(0xFFC1D98A)],
+      [Color(0xFF3A2B16), Color(0xFFAA7A2C), Color(0xFFEFD48A)],
+      [Color(0xFF18213B), Color(0xFF374F83), Color(0xFF9C83D5)],
+    ];
+    final colors = scenes[index % scenes.length];
+    final shift = .5 + .5 * sin(_yardAnimationPhase);
+    return [Color.lerp(colors[0], colors[1], shift * .28)!, colors[1], Color.lerp(colors[2], colors[0], shift * .22)!];
+  }
   static const List<IconData> _customTrackIcons = [
-    Icons.filter_vintage_rounded, Icons.local_florist_rounded, Icons.star_rounded,
-    Icons.diamond_rounded, Icons.auto_awesome_rounded, Icons.brightness_5_rounded,
-    Icons.favorite_rounded, Icons.bolt_rounded, Icons.spa_rounded, Icons.eco_rounded,
-    Icons.catching_pokemon, Icons.workspace_premium_rounded, Icons.circle_rounded,
-    Icons.hexagon_rounded, Icons.pets_rounded, Icons.park_rounded, Icons.snowing,
-    Icons.wb_twilight_rounded, Icons.rocket_launch_rounded, Icons.shield_rounded, Icons.workspace_premium_rounded,
+    Icons.local_florist_rounded, Icons.star_rounded, Icons.diamond_rounded,
+    Icons.auto_awesome_rounded, Icons.brightness_5_rounded, Icons.favorite_rounded,
+    Icons.bolt_rounded, Icons.spa_rounded, Icons.eco_rounded, Icons.catching_pokemon,
+    Icons.workspace_premium_rounded, Icons.hexagon_rounded, Icons.pets_rounded,
+    Icons.park_rounded, Icons.snowing, Icons.wb_twilight_rounded,
+    Icons.rocket_launch_rounded, Icons.shield_rounded, Icons.sports_esports_rounded,
+    Icons.public_rounded,
+  ];
+  static const List<IconData> _customDecorationIcons = [
+    Icons.park, Icons.diamond, Icons.workspace_premium, Icons.stars, Icons.auto_awesome,
+    Icons.cloud, Icons.waves, Icons.grid_on, Icons.local_florist, Icons.pets,
+    Icons.hexagon, Icons.account_balance, Icons.ac_unit, Icons.blur_circular, Icons.circle,
+    Icons.settings, Icons.texture, Icons.pets, Icons.explore, Icons.shield,
   ];
   IconData _customIcon(int category) => _customTrackIcons[_customIndex(category) % _customTrackIcons.length];
 
@@ -1316,7 +1340,7 @@ class _LudoScreenState extends State<LudoScreen> {
               errorBuilder: (_, __, ___) => DecoratedBox(decoration: BoxDecoration(
                 gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
                   colors: [Color.lerp(Colors.white, accent, .2)!, accent, Color.lerp(accent, Colors.black, .35)!])))),
-            DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment(-1 + 2 * ((_yardAnimationPhase % 6.28) / 6.28), -1), end: Alignment(1, 1), colors: [const [Color(0xFF10284E),Color(0xFF392B70),Color(0xFF126B78)][_customIndex(1)%3], const [Color(0xFF3B1F5C),Color(0xFF0E6B62),Color(0xFF8A3F67)][_customIndex(1)%3], const [Color(0xFF17445A),Color(0xFF71512D),Color(0xFF263C72)][_customIndex(1)%3]], stops: const [0,.55,1]))),
+            DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment(-1 + 2 * ((_yardAnimationPhase % 6.28) / 6.28), -1), end: Alignment(1, 1), colors: _customMotionPalette(_customIndex(1)), stops: const [0,.55,1]))),
             DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
               begin: Alignment.topLeft, end: Alignment.bottomRight,
               colors: [accent.withOpacity(.48), accent.withOpacity(.68), Color.lerp(accent, Colors.black, .55)!.withOpacity(.78)]))),
@@ -1825,7 +1849,7 @@ class _LudoScreenState extends State<LudoScreen> {
                               border: Border.all(color: Colors.white, width: 1.5),
                               boxShadow: const [BoxShadow(color: Color(0x665A3B08), blurRadius: 8, offset: Offset(1, 3))],
                             ),
-                            child: Icon(_customTrackIcons[_customIndex(6) % _customTrackIcons.length], color: const Color(0xFF74450C), size: 25),
+                            child: Icon(_customDecorationIcons[_customIndex(6) % _customDecorationIcons.length], color: const Color(0xFF74450C), size: 25),
                           ),
                       ],
                     ),
