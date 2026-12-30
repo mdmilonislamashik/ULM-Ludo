@@ -82,6 +82,7 @@ class _LudoScreenState extends State<LudoScreen> {
   final Map<String, Offset> _visualTokenCells = <String, Offset>{};
   Timer? _yardAnimationTimer;
   double _yardAnimationPhase = 0;
+  Map<String, dynamic> _customization = <String, dynamic>{};
   // Per-player streak: the third consecutive six forfeits the current turn.
   final Map<int, int> _consecutiveSixesByTurn = {};
 
@@ -89,6 +90,7 @@ class _LudoScreenState extends State<LudoScreen> {
   void initState() {
     super.initState();
     unawaited(_loadSoundPreference());
+    unawaited(_loadCustomization());
     // Keep the match immersive; responsive layout uses the full available viewport.
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _yardAnimationTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
@@ -153,6 +155,25 @@ class _LudoScreenState extends State<LudoScreen> {
       if (widget.isComputerMode && !_isMyTurn) _scheduleComputerTurn();
     }
   }
+
+  Future<void> _loadCustomization() async {
+    final value = await GuestDataService.loadCustomization();
+    if (mounted) setState(() => _customization = value);
+  }
+
+  int _customIndex(int category) => (_customization['c$category'] as int?) ?? 0;
+  Color _customBoardColor(int index) {
+    final hue = (index * 3.0) % 360;
+    return HSLColor.fromAHSL(1, hue, .48, .88).toColor();
+  }
+  static const List<IconData> _customTrackIcons = [
+    Icons.filter_vintage_rounded, Icons.local_florist_rounded, Icons.star_rounded,
+    Icons.diamond_rounded, Icons.auto_awesome_rounded, Icons.brightness_5_rounded,
+    Icons.favorite_rounded, Icons.bolt_rounded, Icons.spa_rounded, Icons.eco_rounded,
+    Icons.catching_pokemon, Icons.workspace_premium_rounded, Icons.circle_rounded,
+    Icons.hexagon_rounded, Icons.pets_rounded, Icons.park_rounded,
+  ];
+  IconData _customIcon(int category) => _customTrackIcons[_customIndex(category) % _customTrackIcons.length];
 
   Future<void> _loadSoundPreference() async {
     final enabled = await GuestDataService.loadSoundEnabled();
@@ -1650,7 +1671,8 @@ class _LudoScreenState extends State<LudoScreen> {
                     34: Color(0xFFE74747), 47: Color(0xFF268BEA),
                   };
                   if (trackIndex >= 0) {
-                    bg = const Color(0xFFE7EDF6);
+                    final themeColor = _customBoardColor(_customIndex(0));
+                    bg = Color.lerp(const Color(0xFFE7EDF6), themeColor, .58)!;
                     if (safeCellColors.containsKey(trackIndex)) {
                       bg = safeCellColors[trackIndex]!;
                     }
@@ -1701,7 +1723,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           Stack(
                             alignment: Alignment.center,
                             children: [
-                              Icon(Icons.filter_vintage_rounded,
+                              Icon(_customIcon(4),
                                 size: cellSize * .34,
                                 color: const Color(0xFF8793B0).withOpacity(.42),
                                 shadows: const [Shadow(color: Colors.white, blurRadius: 1, offset: Offset(-.6, -.6))]),
@@ -1738,7 +1760,7 @@ class _LudoScreenState extends State<LudoScreen> {
                             child: Stack(
                               alignment: Alignment.center,
                               children: [
-                                Icon(Icons.local_florist_rounded,
+                                Icon(_customIcon(5),
                                   size: cellSize * .39,
                                   color: Color.lerp(safeCellColors[trackIndex]!, Colors.white, .24)!,
                                   shadows: const [
