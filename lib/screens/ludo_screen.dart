@@ -172,7 +172,7 @@ class _LudoScreenState extends State<LudoScreen> {
     Icons.favorite_rounded, Icons.bolt_rounded, Icons.spa_rounded, Icons.eco_rounded,
     Icons.catching_pokemon, Icons.workspace_premium_rounded, Icons.circle_rounded,
     Icons.hexagon_rounded, Icons.pets_rounded, Icons.park_rounded, Icons.snowing,
-    Icons.wb_twilight_rounded, Icons.rocket_launch_rounded, Icons.shield_rounded, Icons.crown_rounded,
+    Icons.wb_twilight_rounded, Icons.rocket_launch_rounded, Icons.shield_rounded, Icons.workspace_premium_rounded,
   ];
   IconData _customIcon(int category) => _customTrackIcons[_customIndex(category) % _customTrackIcons.length];
 
@@ -1867,7 +1867,7 @@ class _LudoScreenState extends State<LudoScreen> {
           Positioned(top: size * .12, left: size * .39,
             child: Container(width: size * .12, height: size * .09,
               decoration: BoxDecoration(color: Colors.white.withOpacity(.9), borderRadius: BorderRadius.circular(size)))),
-          Center(child: Icon([Icons.circle, Icons.star_rounded, Icons.diamond_rounded, Icons.shield_rounded, Icons.auto_awesome_rounded, Icons.crown_rounded, Icons.bolt_rounded, Icons.spa_rounded, Icons.hexagon_rounded, Icons.pets_rounded, Icons.rocket_launch_rounded, Icons.workspace_premium_rounded, Icons.local_florist_rounded, Icons.public_rounded, Icons.settings_rounded, Icons.castle_rounded, Icons.waves_rounded, Icons.local_fire_department_rounded, Icons.explore_rounded, Icons.military_tech_rounded][_customIndex(2) % 20], color: Colors.white.withOpacity(.82), size: size * .27)),
+          Center(child: Icon([Icons.circle, Icons.star_rounded, Icons.diamond_rounded, Icons.shield_rounded, Icons.auto_awesome_rounded, Icons.workspace_premium_rounded, Icons.bolt_rounded, Icons.spa_rounded, Icons.hexagon_rounded, Icons.pets_rounded, Icons.rocket_launch_rounded, Icons.workspace_premium_rounded, Icons.local_florist_rounded, Icons.public_rounded, Icons.settings_rounded, Icons.castle_rounded, Icons.waves_rounded, Icons.local_fire_department_rounded, Icons.explore_rounded, Icons.military_tech_rounded][_customIndex(2) % 20], color: Colors.white.withOpacity(.82), size: size * .27)),
         ],
       ),
     );
