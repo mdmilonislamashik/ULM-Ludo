@@ -1230,6 +1230,7 @@ class _LudoScreenState extends State<LudoScreen> {
 
   Widget _buildCornerDice(String color, double cellSize) {
     final playerNumber = colorsList.indexOf(color) + 1;
+    final playerTag = playerNumber > 0 ? 'P$playerNumber' : '—';
     final isCurrentPlayer = colorsList.contains(color) && color == _activeTurnColor;
     final isThisDiceRolling = _isRolling && _rollingDiceColor == color;
     final isEnabled = isCurrentPlayer &&
@@ -1461,9 +1462,9 @@ class _LudoScreenState extends State<LudoScreen> {
             child: Text(
               isCurrentPlayer
                   ? (isThisDiceRolling
-                      ? 'P$playerNumber • ঘুরছে'
-                      : (_hasVisibleDiceResult ? 'P$playerNumber • দান: $settledValue' : 'P$playerNumber • আপনার পালা'))
-                  : 'P$playerNumber • অপেক্ষা',
+                      ? '$playerTag • ঘুরছে'
+                      : (_hasVisibleDiceResult ? '$playerTag • দান: $settledValue' : '$playerTag • আপনার পালা'))
+                  : '$playerTag • অপেক্ষা',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
