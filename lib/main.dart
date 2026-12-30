@@ -273,7 +273,7 @@ class _AnimatedLudoScene extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final side = math.min(constraints.maxWidth * .84,
-            constraints.maxHeight * .78).clamp(230.0, 390.0);
+            constraints.maxHeight * .78).clamp(230.0, 390.0).toDouble();
         return Center(
           child: SizedBox(
             width: side,
