@@ -274,12 +274,12 @@ class _HomeScreenState extends State<HomeScreen> {
                             if (value == 'features') {
                               Navigator.of(context).push(MaterialPageRoute(
                                 builder: (_) => const FeatureRoadmapScreen()));
-                            } else if (value == 'notifications') {
+                            } else if (value == 'customize') {\n                              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomizationStudioScreen()));\n                            } else if (value == 'notifications') {
                               _openNotifications();
                             }
                           },
                           itemBuilder: (context) => const [
-                            PopupMenuItem(value: 'features',
+                            PopupMenuItem(value: 'customize',\n                              child: ListTile(dense: true, leading: Icon(Icons.palette_rounded, color: Color(0xFFFFD77A)),\n                                title: Text('কাস্টমাইজেশন স্টুডিও', style: TextStyle(color: Colors.white)))),\n                            PopupMenuItem(value: 'features',
                               child: ListTile(dense: true, leading: Icon(Icons.dashboard_customize_rounded, color: Color(0xFFD7D0FF)),
                                 title: Text('গেম ফিচার', style: TextStyle(color: Colors.white)))),
                             PopupMenuItem(value: 'notifications',
