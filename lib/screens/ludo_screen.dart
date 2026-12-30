@@ -163,8 +163,33 @@ class _LudoScreenState extends State<LudoScreen> {
 
   int _customIndex(int category) => (_customization['c$category'] as int?) ?? 0;
   Color _customBoardColor(int index) {
-    final hue = (index * 3.0) % 360;
-    return HSLColor.fromAHSL(1, hue, .48, .88).toColor();
+    const palettes = <List<Color>>[
+      [Color(0xFF5B3A25), Color(0xFFD5A66B), Color(0xFF70452D)],
+      [Color(0xFF64748B), Color(0xFFE2E8F0), Color(0xFF334155)],
+      [Color(0xFF7C3AED), Color(0xFFC4B5FD), Color(0xFF4C1D95)],
+      [Color(0xFF0F766E), Color(0xFF99F6E4), Color(0xFF134E4A)],
+      [Color(0xFF0E7490), Color(0xFFA5F3FC), Color(0xFF164E63)],
+      [Color(0xFF854D0E), Color(0xFFFDE68A), Color(0xFF713F12)],
+      [Color(0xFF166534), Color(0xFFBBF7D0), Color(0xFF14532D)],
+      [Color(0xFF9D174D), Color(0xFFFBCFE8), Color(0xFF831843)],
+      [Color(0xFF1D4ED8), Color(0xFFBFDBFE), Color(0xFF1E3A8A)],
+      [Color(0xFF4338CA), Color(0xFFC7D2FE), Color(0xFF312E81)],
+      [Color(0xFF475569), Color(0xFFE2E8F0), Color(0xFF1E293B)],
+      [Color(0xFF6B21A8), Color(0xFFE9D5FF), Color(0xFF581C87)],
+      [Color(0xFF0F766E), Color(0xFFCCFBF1), Color(0xFF115E59)],
+      [Color(0xFFB45309), Color(0xFFFFEDD5), Color(0xFF7C2D12)],
+      [Color(0xFF78716C), Color(0xFFE7E5E4), Color(0xFF44403C)],
+      [Color(0xFF0369A1), Color(0xFFBAE6FD), Color(0xFF0C4A6E)],
+      [Color(0xFF6D28D9), Color(0xFFEDE9FE), Color(0xFF4C1D95)],
+      [Color(0xFF15803D), Color(0xFFDCFCE7), Color(0xFF14532D)],
+      [Color(0xFFBE185D), Color(0xFFFCE7F3), Color(0xFF831843)],
+      [Color(0xFF1E40AF), Color(0xFFDBEAFE), Color(0xFF172554)],
+    ];
+    return palettes[index % palettes.length][1];
+  }
+  Color _customMotionTint(int index) {
+    final hue = (index * 36.0 + _yardAnimationPhase * 18) % 360;
+    return HSLColor.fromAHSL(1, hue, .42, .78).toColor();
   }
   static const List<IconData> _customTrackIcons = [
     Icons.filter_vintage_rounded, Icons.local_florist_rounded, Icons.star_rounded,
@@ -1675,10 +1700,16 @@ class _LudoScreenState extends State<LudoScreen> {
                     34: Color(0xFFE74747), 47: Color(0xFF268BEA),
                   };
                   if (trackIndex >= 0) {
-                    bg = const Color(0xFFE7EDF6);
+                    // The selected board material changes every ordinary path tile,
+                    // not only its corner radius. Safe tiles retain player identity.
+                    bg = Color.lerp(const Color(0xFFE7EDF6), _customBoardColor(_customIndex(0)), .48)!;
                     if (safeCellColors.containsKey(trackIndex)) {
                       bg = safeCellColors[trackIndex]!;
                     }
+                  }
+                  // The selected animated scene subtly washes the complete board surface.
+                  if (trackIndex >= 0 && !safeCellColors.containsKey(trackIndex)) {
+                    bg = Color.lerp(bg, _customMotionTint(_customIndex(1)), .10)!;
                   }
                   for (final lane in _homeLanes.entries) {
                     if (lane.value.any(
@@ -1730,9 +1761,9 @@ class _LudoScreenState extends State<LudoScreen> {
                                 size: cellSize * .34,
                                 color: const Color(0xFF8793B0).withOpacity(.42),
                                 shadows: const [Shadow(color: Colors.white, blurRadius: 1, offset: Offset(-.6, -.6))]),
-                              Icon(Icons.filter_vintage_rounded,
+                              Icon(_customIcon(4),
                                 size: cellSize * .29,
-                                color: const Color(0xFFB7A6D8).withOpacity(.88),
+                                color: const Color(0xFFB7A6D8).withOpacity(.92),
                                 shadows: const [Shadow(color: Color(0x66504B70), blurRadius: 1.5, offset: Offset(0, 1))]),
                               Container(
                                 width: cellSize * .075,
