@@ -444,7 +444,8 @@ class _LudoScreenState extends State<LudoScreen> {
           _gameFinished = true;
           _statusMessage = _winnerColors.asMap().entries
               .map((entry) => '${entry.key == 0 ? '🥇 প্রথম' : entry.key == 1 ? '🥈 দ্বিতীয়' : '🥉 তৃতীয়'}: ${_winnerMessageForColor(entry.value).replaceAll('🏆 ', '').replaceAll(' জিতেছে!', '')}')
-              .join('\n');
+              .join('
+');
         });
         unawaited(GuestDataService.clearGame());
         return;
@@ -1335,7 +1336,9 @@ class _LudoScreenState extends State<LudoScreen> {
         5: [Offset(.27, .27), Offset(.73, .27), Offset(.5, .5), Offset(.27, .73), Offset(.73, .73)],
         6: [Offset(.27, .25), Offset(.27, .5), Offset(.27, .75), Offset(.73, .25), Offset(.73, .5), Offset(.73, .75)],
       };
-      const diceFinishes = [Color(0xFFF8FAFF), Color(0xFFE9D9B7), Color(0xFFD7E7F5), Color(0xFFE6D9F5), Color(0xFFD5E4DC), Color(0xFFF1D7D1)];\n      final finish = diceFinishes[_customIndex(3) % diceFinishes.length];\n      final faceColor = Color.lerp(finish, accent, .06 + shade * .12)!;
+      const diceFinishes = [Color(0xFFF8FAFF), Color(0xFFE9D9B7), Color(0xFFD7E7F5), Color(0xFFE6D9F5), Color(0xFFD5E4DC), Color(0xFFF1D7D1)];
+      final finish = diceFinishes[_customIndex(3) % diceFinishes.length];
+      final faceColor = Color.lerp(finish, accent, .06 + shade * .12)!;
       final pipSize = size * .165;
       return Container(
         width: size,
