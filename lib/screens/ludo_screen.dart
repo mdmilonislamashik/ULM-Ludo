@@ -74,6 +74,7 @@ class _LudoScreenState extends State<LudoScreen> {
   Timer? _aiTimer;
   int _currentTurnIndex = 0;
   bool _gameFinished = false;
+  final List<String> _winnerColors = <String>[];
   bool _soundEnabled = true;
   bool _isSubmittingMove = false;
   final Set<String> _animatingTokens = <String>{};
@@ -181,6 +182,12 @@ class _LudoScreenState extends State<LudoScreen> {
       _hasRolledDice = data['hasRolledDice'] == true;
       _hasVisibleDiceResult = _hasRolledDice;
       _gameFinished = data['gameFinished'] == true;
+      final savedWinners = data['winnerColors'];
+      if (savedWinners is List) {
+        _winnerColors
+          ..clear()
+          ..addAll(savedWinners.map((value) => value.toString()).where(colorsList.contains));
+      }
       final streaks = data['sixStreaks'];
       if (streaks is Map) {
         for (final entry in streaks.entries) {
@@ -214,6 +221,7 @@ class _LudoScreenState extends State<LudoScreen> {
       'diceValue': _diceValue,
       'hasRolledDice': _hasRolledDice,
       'gameFinished': _gameFinished,
+      'winnerColors': _winnerColors,
       'sixStreaks': _consecutiveSixesByTurn.map((key, value) => MapEntry(key.toString(), value)),
       'savedAt': DateTime.now().toIso8601String(),
     });
@@ -288,7 +296,11 @@ class _LudoScreenState extends State<LudoScreen> {
   void _advanceLocalTurn() {
     if (!mounted || _gameFinished) return;
     setState(() {
-      _currentTurnIndex = (_currentTurnIndex + 1) % colorsList.length;
+      var attempts = 0;
+      do {
+        _currentTurnIndex = (_currentTurnIndex + 1) % colorsList.length;
+        attempts++;
+      } while (_winnerColors.contains(_activeTurnColor) && attempts < colorsList.length);
       _isMyTurn = widget.isLocalMultiplayer || _currentTurnIndex == 0;
       myColor = _activeTurnColor;
       _hasRolledDice = false;
@@ -404,12 +416,24 @@ class _LudoScreenState extends State<LudoScreen> {
     final reachedHome = nextPos == maxPosition;
     if (reachedHome) await _celebrateTokenHome(color, index);
     if (_gutiPositions[color]!.every((position) => position == maxPosition)) {
+      if (!_winnerColors.contains(color)) _winnerColors.add(color);
+      final requiredPlacements = max(1, colorsList.length - 1);
+      if (_winnerColors.length >= requiredPlacements) {
+        setState(() {
+          _gameFinished = true;
+          _statusMessage = _winnerColors.asMap().entries
+              .map((entry) => '${entry.key == 0 ? '🥇 প্রথম' : entry.key == 1 ? '🥈 দ্বিতীয়' : '🥉 তৃতীয়'}: ${_winnerMessageForColor(entry.value).replaceAll('🏆 ', '').replaceAll(' জিতেছে!', '')}')
+              .join('\n');
+        });
+        unawaited(GuestDataService.clearGame());
+        return;
+      }
       setState(() {
-        _gameFinished = true;
-        _statusMessage = _winnerMessageForColor(color);
+        _hasRolledDice = false;
+        _statusMessage = '${_winnerMessageForColor(color)} — ${_winnerColors.length == 1 ? 'প্রথম' : _winnerColors.length == 2 ? 'দ্বিতীয়' : 'তৃতীয়'} স্থান! খেলা চলবে।';
       });
-      // A completed match should not remain in the Resume card.
-      unawaited(GuestDataService.clearGame());
+      unawaited(_saveLocalGame());
+      _advanceLocalTurn();
       return;
     }
     if (diceValue == 6 || wasCaptured || reachedHome) {
@@ -1238,8 +1262,6 @@ class _LudoScreenState extends State<LudoScreen> {
 
 
   Widget _buildCornerDice(String color, double cellSize) {
-    final playerNumber = _playerNumberForColor(color);
-    final playerTag = playerNumber > 0 ? 'P$playerNumber' : '—';
     final isCurrentPlayer = colorsList.contains(color) && color == _activeTurnColor;
     final isThisDiceRolling = _isRolling && _rollingDiceColor == color;
     final isEnabled = isCurrentPlayer &&
@@ -1249,7 +1271,7 @@ class _LudoScreenState extends State<LudoScreen> {
         !_isAwaitingDiceResult &&
         !_gameFinished;
     final accent = _colorFor(color);
-    final size = (cellSize * .42).clamp(20.0, 34.0);
+    final size = (cellSize * .46).clamp(22.0, 37.0);
     final progress = isThisDiceRolling ? _diceRollProgress : 0.0;
     final shownValue = _diceValuesByColor[color] ?? 1;
     final settledValue = isThisDiceRolling ? shownValue : (_hasVisibleDiceResult && isCurrentPlayer ? _diceValue : shownValue);
@@ -1348,7 +1370,7 @@ class _LudoScreenState extends State<LudoScreen> {
         : 0.0;
 
     return SizedBox(
-      width: max(56.0, size * 1.20),
+      width: max(68.0, size * 1.28),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1422,8 +1444,8 @@ class _LudoScreenState extends State<LudoScreen> {
           ),
           const SizedBox(height: 3),
           SizedBox(
-            width: 56,
-            height: 21,
+            width: 68,
+            height: 27,
             child: ElevatedButton(
               onPressed: isEnabled ? _handleDiceRoll : null,
               style: ElevatedButton.styleFrom(
@@ -1449,40 +1471,10 @@ class _LudoScreenState extends State<LudoScreen> {
                     ? 'ROLLING'
                     : (isEnabled ? 'ROLL' : (isCurrentPlayer && _hasRolledDice ? 'DONE' : 'WAIT')),
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w900,
                   letterSpacing: .8,
                 ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Container(
-            constraints: const BoxConstraints(minWidth: 56, minHeight: 18),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-            decoration: BoxDecoration(
-              color: isCurrentPlayer
-                  ? const Color(0xFF102B26)
-                  : const Color(0xFF252741),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: isCurrentPlayer ? const Color(0xFF67E8B6) : Colors.white24,
-                width: .8,
-              ),
-            ),
-            child: Text(
-              isCurrentPlayer
-                  ? (isThisDiceRolling
-                      ? '$playerTag • ঘুরছে'
-                      : (_hasVisibleDiceResult ? '$playerTag • দান: $settledValue' : '$playerTag • আপনার পালা'))
-                  : '$playerTag • অপেক্ষা',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: isCurrentPlayer ? const Color(0xFF9CFFD7) : Colors.white60,
-                fontSize: 9.5,
-                fontWeight: FontWeight.w900,
               ),
             ),
           ),
