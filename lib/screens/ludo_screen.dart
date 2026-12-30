@@ -109,12 +109,18 @@ class _LudoScreenState extends State<LudoScreen> {
     // Only render seats that are actually participating. The home screen
     // supplies a four-color preview list even when the match has only 2 players;
     // using it untrimmed made unused players' tokens appear on the board.
-    final availableColors = widget.playerColors ??
-        [
-          widget.preferredColor,
-          ...['blue', 'red', 'green', 'yellow']
-              .where((color) => color != widget.preferredColor),
-        ];
+    // Seat numbering follows the board clockwise:
+    // bottom-left (blue) -> bottom-right (red) -> top-right (yellow) -> top-left (green).
+    const clockwiseSeats = ['blue', 'red', 'yellow', 'green'];
+    final preferredSeatIndex = clockwiseSeats.indexOf(widget.preferredColor);
+    final startSeatIndex = preferredSeatIndex < 0 ? 0 : preferredSeatIndex;
+    final clockwiseFromPreferred = List<String>.generate(
+      clockwiseSeats.length,
+      (index) => clockwiseSeats[(startSeatIndex + index) % clockwiseSeats.length],
+    );
+    final availableColors = widget.playerColors == null
+        ? clockwiseFromPreferred
+        : clockwiseFromPreferred.where(widget.playerColors!.contains).toList();
     final activeSeatCount = widget.isComputerMode
         ? _selectedTotalPlayers.clamp(2, 4).toInt()
         : widget.allPlayers.length.clamp(1, 4).toInt();
@@ -1326,11 +1332,17 @@ class _LudoScreenState extends State<LudoScreen> {
       );
     }
 
-    final restingX = 0.0;
-    final restingY = 0.0;
-    final rollX = isThisDiceRolling ? sin(progress * 2 * pi) * 2.2 : 0.0;
-    final rollY = isThisDiceRolling ? cos(progress * 2 * pi) * 2.2 : 0.0;
-    final rollZ = isThisDiceRolling ? progress * 2 * pi : 0.0;
+    // Multiple full tumbling rotations, then a smooth settle on the result.
+    final easedRoll = Curves.easeOutCubic.transform(progress);
+    final rollX = isThisDiceRolling
+        ? (1 - easedRoll) * 2 * pi * 3.2 + sin(progress * 8 * pi) * .22
+        : 0.0;
+    final rollY = isThisDiceRolling
+        ? (1 - easedRoll) * 2 * pi * 4.1 + cos(progress * 7 * pi) * .18
+        : 0.0;
+    final rollZ = isThisDiceRolling
+        ? (1 - easedRoll) * 2 * pi * 2.4
+        : 0.0;
 
     return SizedBox(
       width: max(68.0, size * 1.30),
@@ -1361,46 +1373,23 @@ class _LudoScreenState extends State<LudoScreen> {
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      Positioned(
-                        left: size * .08,
-                        top: size * .09,
-                        child: Container(
-                          width: size * .88,
-                          height: size * .88,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(size * .20),
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Color.lerp(accent, Colors.black, .28)!,
-                                Color.lerp(accent, Colors.black, .58)!,
-                              ],
-                            ),
-                          ),
+                      // Six cube faces provide visible depth while the die tumbles.
+                      for (final cubeFace in <(int, double, double)>[
+                        (settledValue, 0, 0),
+                        (1 + (settledValue % 6), 0, pi),
+                        (1 + ((settledValue + 1) % 6), 0, pi / 2),
+                        (1 + ((settledValue + 3) % 6), 0, -pi / 2),
+                        (1 + ((settledValue + 2) % 6), -pi / 2, 0),
+                        (1 + ((settledValue + 4) % 6), pi / 2, 0),
+                      ])
+                        Transform(
+                          alignment: Alignment.center,
+                          transform: Matrix4.identity()
+                            ..rotateX(cubeFace.$2)
+                            ..rotateY(cubeFace.$3)
+                            ..translate(0.0, 0.0, size * .5),
+                          child: face(cubeFace.$1),
                         ),
-                      ),
-                      Align(
-                        alignment: Alignment.topLeft,
-                        child: face(settledValue),
-                      ),
-                      Positioned(
-                        right: size * .04,
-                        bottom: size * .025,
-                        child: Container(
-                          width: size * .10,
-                          height: size * .78,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(size * .06),
-                            gradient: LinearGradient(
-                              colors: [
-                                Color.lerp(accent, Colors.white, .12)!,
-                                Color.lerp(accent, Colors.black, .42)!,
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
