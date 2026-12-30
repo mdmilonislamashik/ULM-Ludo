@@ -1398,8 +1398,31 @@ class _LudoScreenState extends State<LudoScreen> {
         ? (1 - easedRoll) * 2 * pi * 2.4
         : 0.0;
 
-    return SizedBox(
-      width: max(68.0, size * 1.28),
+    return Container(
+      width: max(78.0, size * 1.42),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.lerp(accent, Colors.white, isEnabled ? .20 : .08)!,
+            Color.lerp(accent, Colors.black, .48)!,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(
+          color: isCurrentPlayer ? const Color(0xFFFFE7A0) : Colors.white24,
+          width: isCurrentPlayer ? 1.4 : .8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: accent.withOpacity(isCurrentPlayer ? .32 : .12),
+            blurRadius: isCurrentPlayer ? 12 : 5,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
