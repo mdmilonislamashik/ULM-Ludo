@@ -1292,6 +1292,7 @@ class _LudoScreenState extends State<LudoScreen> {
               errorBuilder: (_, __, ___) => DecoratedBox(decoration: BoxDecoration(
                 gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
                   colors: [Color.lerp(Colors.white, accent, .2)!, accent, Color.lerp(accent, Colors.black, .35)!])))),
+            DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment(-1 + 2 * ((_yardAnimationPhase % 6.28) / 6.28), -1), end: Alignment(1, 1), colors: [const [Color(0xFF10284E),Color(0xFF392B70),Color(0xFF126B78)][_customIndex(1)%3], const [Color(0xFF3B1F5C),Color(0xFF0E6B62),Color(0xFF8A3F67)][_customIndex(1)%3], const [Color(0xFF17445A),Color(0xFF71512D),Color(0xFF263C72)][_customIndex(1)%3]], stops: const [0,.55,1]))),
             DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
               begin: Alignment.topLeft, end: Alignment.bottomRight,
               colors: [accent.withOpacity(.48), accent.withOpacity(.68), Color.lerp(accent, Colors.black, .55)!.withOpacity(.78)]))),
@@ -1345,7 +1346,7 @@ class _LudoScreenState extends State<LudoScreen> {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(size * .19),
+          borderRadius: BorderRadius.circular(size * ([.12, .28, .38, .08, .22, .16, .32, .10, .42, .20][ _customIndex(3) % 10 ])),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -1707,7 +1708,7 @@ class _LudoScreenState extends State<LudoScreen> {
                           : LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
                               colors: [Color.lerp(bg, Colors.white, isTrackCell ? .72 : .25)!, bg,
                                 Color.lerp(bg, Colors.black, isTrackCell ? .08 : .12)!]),
-                      borderRadius: BorderRadius.circular(isTrackCell ? 3 : 1),
+                      borderRadius: BorderRadius.circular(isTrackCell ? (1.5 + (_customIndex(0) % 5) * .65) : 1),
                       border: Border.all(
                         color: isHomeArea ? Colors.transparent : Color.lerp(cellAccent, const Color(0xFF69758A), .35)!,
                         width: isHomeArea ? 0 : .55,
