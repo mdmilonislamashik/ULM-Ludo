@@ -108,10 +108,10 @@ class _LudoCoverPageState extends State<LudoCoverPage>
                                 Container(
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: .09),
+                                    color: Colors.white.withOpacity(.09),
                                     borderRadius: BorderRadius.circular(15),
                                     border: Border.all(
-                                      color: Colors.white.withValues(alpha: .16),
+                                      color: Colors.white.withOpacity(.16),
                                     ),
                                   ),
                                   child: const Icon(
@@ -292,7 +292,7 @@ class _AnimatedLudoScene extends StatelessWidget {
                       borderRadius: BorderRadius.circular(100),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF000000).withValues(alpha: .55),
+                          color: const Color(0xFF000000).withOpacity(.55),
                           blurRadius: 38,
                           spreadRadius: 8,
                         ),
@@ -478,7 +478,7 @@ class _HomeQuarter extends StatelessWidget {
           borderRadius: BorderRadius.circular(9),
           boxShadow: [
             BoxShadow(
-              color: color.withValues(alpha: .35),
+              color: color.withOpacity(.35),
               blurRadius: 7,
               offset: const Offset(0, 3),
             ),
@@ -519,10 +519,10 @@ class _FloatingToken extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [Color.lerp(color, Colors.white, .55)!, color, Color.lerp(color, Colors.black, .25)!],
         ),
-        border: Border.all(color: Colors.white.withValues(alpha: .85), width: 2),
+        border: Border.all(color: Colors.white.withOpacity(.85), width: 2),
         boxShadow: [
           BoxShadow(
-            color: color.withValues(alpha: .55),
+            color: color.withOpacity(.55),
             blurRadius: 16,
             spreadRadius: 1,
             offset: const Offset(0, 8),
@@ -535,8 +535,8 @@ class _FloatingToken extends StatelessWidget {
           height: size * .42,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: Colors.white.withValues(alpha: .2),
-            border: Border.all(color: Colors.white.withValues(alpha: .7), width: 1.5),
+            color: Colors.white.withOpacity(.2),
+            border: Border.all(color: Colors.white.withOpacity(.7), width: 1.5),
           ),
         ),
       ),
@@ -594,7 +594,7 @@ class _GlowOrb extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: RadialGradient(
-            colors: [color.withValues(alpha: .25), color.withValues(alpha: 0)],
+            colors: [color.withOpacity(.25), color.withOpacity(0)],
           ),
         ),
       ),
