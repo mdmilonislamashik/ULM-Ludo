@@ -6,6 +6,18 @@ class GuestDataService {
   static const _languageKey = 'ulm_ludo_language_v1';
   static const _notificationsKey = 'ulm_ludo_notifications_v1';
   static const _soundKey = 'ulm_ludo_sound_enabled_v1';
+  static const _customizationKey = 'ulm_ludo_customization_v1';
+
+  static Future<Map<String, dynamic>> loadCustomization() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_customizationKey);
+    if (raw == null || raw.isEmpty) return <String, dynamic>{};
+    try { final value = jsonDecode(raw); return value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{}; } catch (_) { return <String, dynamic>{}; }
+  }
+  static Future<void> saveCustomization(Map<String, dynamic> settings) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_customizationKey, jsonEncode(settings));
+  }
 
   static Future<void> saveGame(Map<String, dynamic> snapshot) async {
     final prefs = await SharedPreferences.getInstance();
