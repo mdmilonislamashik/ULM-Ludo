@@ -6,6 +6,7 @@ import 'notification_center_screen.dart';
 import '../services/socket_service.dart';
 import 'ludo_screen.dart';
 import 'feature_pages_screen.dart';
+import 'customization_studio_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -300,6 +301,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     _HomeCustomizer(selectedColor: _selectedHomeColor, selectedTheme: _selectedBoardTheme,
                       onColorChanged: (v) => setState(() => _selectedHomeColor = v),
                       onThemeChanged: (v) => setState(() => _selectedBoardTheme = v)),
+                    const SizedBox(height: 6),
+                    SizedBox(height: 46, child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomizationStudioScreen())),
+                      icon: const Icon(Icons.palette_rounded), label: const Text('🎨 গেম কাস্টমাইজেশন স্টুডিও'),
+                      style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFD77A), side: const BorderSide(color: Color(0xFF8B77D8)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+                    )),
                     const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.all(9),
