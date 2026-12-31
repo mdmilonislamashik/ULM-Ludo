@@ -73,28 +73,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _startLocalMultiplayerGame() {
-    final firstName = _usernameController.text.trim();
-    if (firstName.isEmpty) {
-      _showMessage('প্রথম খেলোয়াড়ের নাম লিখুন।');
-      return;
-    }
-    final players = <String>[firstName];
-    for (var i = 0; i < _selectedLocalPlayers - 1; i++) {
-      final name = _localNameControllers[i].text.trim();
-      if (name.isEmpty) {
-        _showMessage('খেলোয়াড় ${i + 2}-এর নাম লিখুন।');
-        return;
-      }
-      if (players.any((player) => player.toLowerCase() == name.toLowerCase())) {
-        _showMessage('প্রত্যেক খেলোয়াড়ের নাম আলাদা দিন।');
-        return;
-      }
-      players.add(name);
-    }
+    // Offline play does not require personal names. Use neutral seat labels.
+    final players = List<String>.generate(
+      _selectedLocalPlayers,
+      (index) => 'খেলোয়াড় ${index + 1}',
+    );
     final seats = _computerSeatColors().take(players.length).toList();
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => LudoScreen(
-        userId: firstName,
+        userId: players.first,
         roomCode: 'LOCAL',
         totalPlayers: players.length,
         allPlayers: players,
@@ -107,11 +94,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _startComputerGame() {
-    final username = _usernameController.text.trim();
-    if (username.isEmpty) {
-      _showMessage('প্রথমে আপনার নাম লিখুন।');
-      return;
-    }
+    // Offline computer matches use a default label, not the online name field.
+    const username = 'আপনি';
     final players = <String>[
       username,
       for (var i = 1; i <= _selectedBots; i++) 'কম্পিউটার $i',
@@ -322,15 +306,17 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
-                    TextField(
-                      controller: _usernameController,
-                      textCapitalization: TextCapitalization.words,
-                      maxLength: 18,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                      decoration: _fieldDecoration('আপনার নাম', Icons.person_outline_rounded).copyWith(counterText: ''),
-                    ),
-                    const SizedBox(height: 4),
+                    if (!_playWithComputer && !_playLocalMultiplayer) ...[
+                      const SizedBox(height: 2),
+                      TextField(
+                        controller: _usernameController,
+                        textCapitalization: TextCapitalization.words,
+                        maxLength: 18,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                        decoration: _fieldDecoration('অনলাইনে আপনার নাম', Icons.person_outline_rounded).copyWith(counterText: ''),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
                     _HomeCustomizer(selectedColor: _selectedHomeColor,
                       onColorChanged: (v) => setState(() => _selectedHomeColor = v)),
                     const SizedBox(height: 6),
