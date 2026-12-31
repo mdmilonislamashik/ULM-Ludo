@@ -80,6 +80,14 @@ class _LudoScreenState extends State<LudoScreen> {
   final Set<String> _animatingTokens = <String>{};
   String? _celebratingTokenKey;
   final Map<String, Offset> _visualTokenCells = <String, Offset>{};
+  // Preserve each pawn's visual slot on a square when another pawn leaves it.
+  final Map<String, Offset> _stableCellTokenOffsets = <String, Offset>{};
+  // Serialize server move events per token so overlapping socket updates cannot
+  // run two step animations against the same pawn at once.
+  final Map<String, Future<void>> _onlineMoveQueues = <String, Future<void>>{};
+  // Latest server positions received while a token is animating are applied
+  // after its queued moves finish, keeping the board authoritative.
+  final Map<String, int> _pendingSnapshotPositions = <String, int>{};
   Timer? _yardAnimationTimer;
   double _yardAnimationPhase = 0;
   Map<String, dynamic> _customization = <String, dynamic>{};
@@ -559,9 +567,13 @@ class _LudoScreenState extends State<LudoScreen> {
             if (values is List && values.length == 4) {
               _gutiPositions[color] = values.asMap().entries.map((entry) {
                 final tokenKey = '$color-${entry.key}';
-                return _animatingTokens.contains(tokenKey)
-                    ? _gutiPositions[color]![entry.key]
-                    : (entry.value as num).toInt();
+                final serverPosition = (entry.value as num).toInt();
+                if (_animatingTokens.contains(tokenKey) ||
+                    _onlineMoveQueues.containsKey(tokenKey)) {
+                  _pendingSnapshotPositions[tokenKey] = serverPosition;
+                  return _gutiPositions[color]![entry.key];
+                }
+                return serverPosition;
               }).toList();
             }
           }
@@ -645,16 +657,25 @@ class _LudoScreenState extends State<LudoScreen> {
         _animateDice(rollingColor, diceValue, () {
           if (!mounted) return;
           if (playerId == widget.userId) {
+            final movableTokens = List<int>.generate(4, (i) => i)
+                .where((i) => _isGutiMovable(myColor, i, diceValue))
+                .toList(growable: false);
             setState(() {
               _hasRolledDice = true;
-              final hasMove = List.generate(4, (i) => i)
-                  .any((i) => _isGutiMovable(myColor, i, diceValue));
-              _statusMessage = hasMove
-                  ? (diceValue == 6
-                      ? "ছক্কা! একটি ঘুঁটি বেছে নিন। ✨"
-                      : "হাইলাইট করা ঘুঁটি বেছে নিন।")
-                  : "এই দানে কোনো ঘুঁটি চালানো যাবে না।";
+              _statusMessage = movableTokens.isEmpty
+                  ? "এই দানে কোনো ঘুঁটি চালানো যাবে না।"
+                  : movableTokens.length == 1
+                      ? "একটিমাত্র ঘুঁটি চালানো সম্ভব—স্বয়ংক্রিয়ভাবে চাল দেওয়া হচ্ছে।"
+                      : (diceValue == 6
+                          ? "ছক্কা! একটি ঘুঁটি বেছে নিন। ✨"
+                          : "হাইলাইট করা ঘুঁটি বেছে নিন।");
             });
+            // If exactly one pawn is legal, there is no choice to make:
+            // submit that pawn automatically. Never auto-move when multiple
+            // pawns are legal; the player must choose the intended pawn.
+            if (movableTokens.length == 1) {
+              _onGutiTap(myColor, movableTokens.single);
+            }
             // The authoritative server automatically skips turns with no legal moves.
           }
         });
@@ -678,8 +699,33 @@ class _LudoScreenState extends State<LudoScreen> {
     });
   }
 
-  Future<void> _animateOnlineTokenMove(String color, int index, int target) async {
-    if (!mounted || !_gutiPositions.containsKey(color) || index < 0 || index > 3) return;
+  Future<void> _animateOnlineTokenMove(String color, int index, int target) {
+    if (!mounted || !_gutiPositions.containsKey(color) || index < 0 || index > 3) {
+      return Future<void>.value();
+    }
+    final tokenKey = '$color-$index';
+    final previous = _onlineMoveQueues[tokenKey] ?? Future<void>.value();
+    final queued = previous.catchError((_) {}).then((_) {
+      return _runOnlineTokenMove(color, index, target);
+    });
+    _onlineMoveQueues[tokenKey] = queued;
+    return queued.whenComplete(() {
+      // Only the newest queued operation may release the queue and reconcile
+      // the latest full-state snapshot received from the server.
+      if (!identical(_onlineMoveQueues[tokenKey], queued)) return;
+      _onlineMoveQueues.remove(tokenKey);
+      final authoritativePosition = _pendingSnapshotPositions.remove(tokenKey);
+      if (mounted && authoritativePosition != null) {
+        setState(() {
+          _gutiPositions[color]![index] = authoritativePosition;
+          _visualTokenCells.remove(tokenKey);
+        });
+      }
+    });
+  }
+
+  Future<void> _runOnlineTokenMove(String color, int index, int target) async {
+    if (!mounted) return;
     final tokenKey = '$color-$index';
     final start = _gutiPositions[color]![index];
     _animatingTokens.add(tokenKey);
@@ -690,8 +736,7 @@ class _LudoScreenState extends State<LudoScreen> {
           await _animateTokenStep(color, index, step == 1 && start == 0 ? 0 : step - 1, step);
         }
       } else if (target < start) {
-        // A captured online token must travel backwards along its own route
-        // instead of disappearing from the track and jumping to its yard.
+        // A captured online token retraces its own route one square at a time.
         for (var step = start; step > target; step--) {
           if (!mounted) return;
           await _animateTokenStep(color, index, step, step - 1);
@@ -922,24 +967,12 @@ class _LudoScreenState extends State<LudoScreen> {
   void _onGutiTap(String color, int gutiIndex) {
     if (!_isMyTurn || !_hasRolledDice || _isSubmittingMove) return;
 
-    // A pawn covering another pawn must never block a legal move.
-    // If the tapped pawn is not movable (or belongs to an opponent), find
-    // a movable pawn of the active player on the same board cell.
-    var selectedIndex = gutiIndex;
-    final tappedPosition = _gutiPositions[color]![gutiIndex];
-    final tappedCell = _cellForToken(color, tappedPosition, gutiIndex);
-    final tappedIsMovable = color == myColor &&
-        _isGutiMovable(myColor, gutiIndex, _diceValue);
-    if (!tappedIsMovable) {
-      final candidates = List<int>.generate(4, (i) => i).where((i) {
-        if (!_isGutiMovable(myColor, i, _diceValue)) return false;
-        final ownPosition = _gutiPositions[myColor]![i];
-        final ownCell = _cellForToken(myColor, ownPosition, i);
-        return ownCell[0] == tappedCell[0] && ownCell[1] == tappedCell[1];
-      }).toList();
-      if (candidates.isEmpty) return;
-      selectedIndex = candidates.first;
+    // A tap must move exactly the pawn that was tapped. Never substitute
+    // another pawn merely because it shares the same board square.
+    if (color != myColor || !_isGutiMovable(myColor, gutiIndex, _diceValue)) {
+      return;
     }
+    final selectedIndex = gutiIndex;
     HapticFeedback.selectionClick();
 
     if (widget.isComputerMode || widget.isLocalMultiplayer) {
@@ -1741,8 +1774,32 @@ class _LudoScreenState extends State<LudoScreen> {
             }
           }
 
-          // Render all tokens, assigning a distinct stable slot to every pawn
-          // sharing a square. Server positions remain canonical and untouched.
+          // Keep a pawn's slot fixed on a square even when the stack shrinks.
+          // Otherwise the remaining pawn recenters and appears to move by itself.
+          const stableSlots = <Offset>[
+            Offset(-.21, -.21), Offset(.21, -.21),
+            Offset(-.21, .21), Offset(.21, .21),
+          ];
+          for (final entry in tokensByCell.entries) {
+            if (entry.value.length < 2) continue;
+            final used = <Offset>{};
+            for (final tokenKey in entry.value) {
+              final saved = _stableCellTokenOffsets['${entry.key}|$tokenKey'];
+              if (saved != null) used.add(saved);
+            }
+            for (final tokenKey in entry.value) {
+              final mapKey = '${entry.key}|$tokenKey';
+              if (_stableCellTokenOffsets.containsKey(mapKey)) continue;
+              final freeSlot = stableSlots.firstWhere(
+                (slot) => !used.contains(slot),
+                orElse: () => Offset.zero,
+              );
+              _stableCellTokenOffsets[mapKey] = freeSlot;
+              used.add(freeSlot);
+            }
+          }
+
+          // Render tokens without changing the visual position of stationary pawns.
           for (final color in colorsList) {
             for (var i = 0; i < 4; i++) {
               final position = _gutiPositions[color]![i];
@@ -1755,12 +1812,11 @@ class _LudoScreenState extends State<LudoScreen> {
                   _isGutiMovable(color, i, _diceValue);
               final cellKey = cell[0].toString() + '-' + cell[1].toString();
               final stack = tokensByCell[cellKey]!;
-              final stackIndex = stack.indexOf('$color-$i');
               final isStacked = stack.length > 1;
               final renderedTokenSize = isStacked
                   ? (cellSize * .62).clamp(14.0, 25.0)
                   : tokenSize;
-              final offset = _stackedTokenOffset(stackIndex, stack.length);
+              final offset = _stableCellTokenOffsets['$cellKey|$color-$i'] ?? Offset.zero;
               final left = (visualCell.dx + .5 + offset.dx) * cellSize - renderedTokenSize / 2;
               final top = (visualCell.dy + .5 + offset.dy) * cellSize - renderedTokenSize / 2;
 
