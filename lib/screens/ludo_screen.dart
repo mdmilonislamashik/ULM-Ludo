@@ -92,6 +92,9 @@ class _LudoScreenState extends State<LudoScreen> {
   // Hold the complete latest server position set while any pawn is animating;
   // applying a partial snapshot mid-animation makes unrelated pawns jump.
   final Map<String, int> _pendingSnapshotPositions = <String, int>{};
+  // Latest authoritative playerMoved destination for each pawn currently
+  // being animated; snapshots cannot overwrite these destinations mid-flight.
+  final Map<String, int> _queuedOnlineMoveTargets = <String, int>{};
   Timer? _yardAnimationTimer;
   double _yardAnimationPhase = 0;
   Map<String, dynamic> _customization = <String, dynamic>{};
@@ -584,7 +587,13 @@ class _LudoScreenState extends State<LudoScreen> {
                 final tokenKey = '$color-${entry.key}';
                 final serverPosition = (entry.value as num).toInt();
                 if (_isSubmittingMove || _onlineQueuedMoveCount > 0 || _animatingTokens.isNotEmpty) {
-                  _pendingSnapshotPositions[tokenKey] = serverPosition;
+                  // Once a playerMoved event identifies this exact pawn, that
+                  // event is authoritative for its destination. Ignore snapshots
+                  // for that pawn while its queued animation is in flight; an
+                  // older snapshot must never pull it (or another pawn) backward.
+                  if (!_queuedOnlineMoveTargets.containsKey(tokenKey)) {
+                    _pendingSnapshotPositions[tokenKey] = serverPosition;
+                  }
                   return _gutiPositions[color]![entry.key];
                 }
                 return serverPosition;
@@ -658,7 +667,11 @@ class _LudoScreenState extends State<LudoScreen> {
           _pendingMoveIndex = null;
           if (mounted) setState(() => _isSubmittingMove = false);
         }
-        // Animate only the exact token identified by the server event.
+        // The server event identifies the exact pawn and is authoritative
+        // for its destination. Keep snapshots from overwriting it mid-animation.
+        final tokenKey = '$color-$gutiIndex';
+        _queuedOnlineMoveTargets[tokenKey] = newPosition;
+        _pendingSnapshotPositions.remove(tokenKey);
         _animateOnlineTokenMove(color, gutiIndex, newPosition);
       },
       onGameStatus: (status) {
@@ -673,11 +686,10 @@ class _LudoScreenState extends State<LudoScreen> {
         setState(() {
           _isRolling = false;
           _rollingDiceColor = null;
-          _isSubmittingMove = false;
-          _pendingMoveColor = null;
-          _pendingMoveIndex = null;
-          _moveResponseTimer?.cancel();
-          _moveResponseTimer = null;
+          // gameStatus is also used for ordinary informational messages. It
+          // does not prove that a pending pawn move was accepted or rejected.
+          // Keep the move lock and its response timer until playerMoved or a
+          // reconciliation timeout confirms the authoritative board state.
           _statusMessage = status;
         });
       },
@@ -751,6 +763,7 @@ class _LudoScreenState extends State<LudoScreen> {
       // finished. This prevents yard/home pawns from jumping behind a mover.
       final positions = Map<String, int>.from(_pendingSnapshotPositions);
       _pendingSnapshotPositions.clear();
+      _queuedOnlineMoveTargets.clear();
       if (positions.isEmpty) return;
       setState(() {
         for (final entry in positions.entries) {
@@ -1049,6 +1062,7 @@ class _LudoScreenState extends State<LudoScreen> {
           }
         }
         _pendingSnapshotPositions.clear();
+        _queuedOnlineMoveTargets.clear();
       });
     });
     _socketService.sendMove(widget.roomCode, myColor, selectedIndex, nextPos, _diceValue);
@@ -1850,12 +1864,31 @@ class _LudoScreenState extends State<LudoScreen> {
             Offset(-.29, -.29), Offset(.29, -.29),
             Offset(-.29, .29), Offset(.29, .29),
           ];
+          // Remove offsets belonging to pawns that have left a square.
+          // Without pruning, a pawn returning later can inherit a slot already
+          // occupied by another pawn and visually overlap the wrong token.
+          final activeCellTokenKeys = <String>{
+            for (final entry in tokensByCell.entries)
+              for (final tokenKey in entry.value)
+                '${entry.key}|$tokenKey',
+          };
+          _stableCellTokenOffsets.removeWhere(
+            (key, _) => !activeCellTokenKeys.contains(key),
+          );
+
           for (final entry in tokensByCell.entries) {
             if (entry.value.length < 2) continue;
             final used = <Offset>{};
+            // Preserve only unique saved slots. Repair any old duplicate slot
+            // deterministically before assigning new arrivals.
             for (final tokenKey in entry.value) {
-              final saved = _stableCellTokenOffsets['${entry.key}|$tokenKey'];
-              if (saved != null) used.add(saved);
+              final mapKey = '${entry.key}|$tokenKey';
+              final saved = _stableCellTokenOffsets[mapKey];
+              if (saved != null && !used.contains(saved)) {
+                used.add(saved);
+              } else {
+                _stableCellTokenOffsets.remove(mapKey);
+              }
             }
             for (final tokenKey in entry.value) {
               final mapKey = '${entry.key}|$tokenKey';
