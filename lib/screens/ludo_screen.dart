@@ -689,11 +689,13 @@ class _LudoScreenState extends State<LudoScreen> {
           if (!mounted) return;
           await _animateTokenStep(color, index, step == 1 && start == 0 ? 0 : step - 1, step);
         }
-      } else if (mounted) {
-        setState(() {
-          _gutiPositions[color]![index] = target;
-          _visualTokenCells.remove(tokenKey);
-        });
+      } else if (target < start) {
+        // A captured online token must travel backwards along its own route
+        // instead of disappearing from the track and jumping to its yard.
+        for (var step = start; step > target; step--) {
+          if (!mounted) return;
+          await _animateTokenStep(color, index, step, step - 1);
+        }
       }
     } finally {
       _animatingTokens.remove(tokenKey);
