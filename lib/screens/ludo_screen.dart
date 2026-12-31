@@ -1189,17 +1189,11 @@ class _LudoScreenState extends State<LudoScreen> {
                       ],
                       const SizedBox(height: 2),
                       SizedBox(
-                        width: boardSize + diceGutter * 2,
+                        width: boardSize,
                         height: boardSize + diceGutter * 2,
-                        child: Center(
-                          child: Transform.rotate(
-                            angle: _onlineBoardQuarterTurns * pi / 2,
-                            child: SizedBox(
-                              width: boardSize,
-                              height: boardSize + diceGutter * 2,
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
                             Positioned(
                               left: 0,
                               top: diceGutter,
@@ -1246,8 +1240,8 @@ class _LudoScreenState extends State<LudoScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
-                                  _buildCornerDice('green', diceGutter),
-                                  _buildCornerDice('yellow', diceGutter),
+                                  _buildCornerDice(_onlineDiceCornerOrder[0], diceGutter),
+                                  _buildCornerDice(_onlineDiceCornerOrder[1], diceGutter),
                                 ],
                               ),
                             ),
@@ -1258,14 +1252,12 @@ class _LudoScreenState extends State<LudoScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
-                                  _buildCornerDice('blue', diceGutter),
-                                  _buildCornerDice('red', diceGutter),
+                                  _buildCornerDice(_onlineDiceCornerOrder[2], diceGutter),
+                                  _buildCornerDice(_onlineDiceCornerOrder[3], diceGutter),
                                 ],
                               ),
                             ),
-                              ],
-                            ),
-                          ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 46),
@@ -1679,6 +1671,15 @@ class _LudoScreenState extends State<LudoScreen> {
     }
   }
 
+  List<String> get _onlineDiceCornerOrder {
+    switch (_onlineBoardQuarterTurns) {
+      case 1: return const ['blue', 'green', 'red', 'yellow'];
+      case 2: return const ['red', 'blue', 'yellow', 'green'];
+      case 3: return const ['yellow', 'red', 'green', 'blue'];
+      default: return const ['green', 'yellow', 'blue', 'red'];
+    }
+  }
+
   Offset _stackedTokenOffset(int index, int count) {
     if (count <= 1) return Offset.zero;
     if (count == 2) return Offset(index == 0 ? -.21 : .21, 0);
@@ -1704,7 +1705,9 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   Widget _buildLudoGrid() {
-    return LayoutBuilder(
+    return RotatedBox(
+      quarterTurns: _onlineBoardQuarterTurns,
+      child: LayoutBuilder(
         builder: (context, constraints) {
           final cellSize = constraints.maxWidth / 15;
           final tokenSize = (cellSize * .88).clamp(16.0, 32.0);
@@ -1966,6 +1969,7 @@ class _LudoScreenState extends State<LudoScreen> {
           ],
         );
       },
+    ),
     );
   }
 
