@@ -630,10 +630,13 @@ class _LudoScreenState extends State<LudoScreen> {
         });
       },
       onPlayerMoved: (color, gutiIndex, newPosition, diceValue) {
-        // Dice animation is driven only by onDiceRolled. A move event must
-        // animate the pawn only; replaying the die here made every client
-        // roll again when any player moved.
-        _animateOnlineTokenMove(color, gutiIndex, newPosition);
+        // Socket.IO preserves event order. Queue the exact move event before
+        // accepting its following stateSnapshot; the global queue serializes
+        // different pawns as well as repeated events for the same pawn.
+        if (!_gutiPositions.containsKey(color) ||
+            gutiIndex < 0 || gutiIndex > 3 ||
+            newPosition < 0 || newPosition > maxPosition) return;
+        unawaited(_animateOnlineTokenMove(color, gutiIndex, newPosition));
       },
       onGameStatus: (status) {
         if (_isAwaitingDiceResult) {
@@ -1790,9 +1793,11 @@ class _LudoScreenState extends State<LudoScreen> {
 
           // Keep a pawn's slot fixed on a square even when the stack shrinks.
           // Otherwise the remaining pawn recenters and appears to move by itself.
+          // Four non-overlapping hit targets. Keep a visible gap between
+          // neighbouring pawns so a tap can never hit a pawn behind another.
           const stableSlots = <Offset>[
-            Offset(-.21, -.21), Offset(.21, -.21),
-            Offset(-.21, .21), Offset(.21, .21),
+            Offset(-.29, -.29), Offset(.29, -.29),
+            Offset(-.29, .29), Offset(.29, .29),
           ];
           for (final entry in tokensByCell.entries) {
             if (entry.value.length < 2) continue;
@@ -1827,8 +1832,10 @@ class _LudoScreenState extends State<LudoScreen> {
               final cellKey = cell[0].toString() + '-' + cell[1].toString();
               final stack = tokensByCell[cellKey]!;
               final isStacked = stack.length > 1;
+              // The hit-test box is deliberately smaller than the slot
+              // spacing; stacked pawns remain individually tappable.
               final renderedTokenSize = isStacked
-                  ? (cellSize * .62).clamp(14.0, 25.0)
+                  ? (cellSize * .40).clamp(12.0, 19.0)
                   : tokenSize;
               final offset = _stableCellTokenOffsets['$cellKey|$color-$i'] ?? Offset.zero;
               final left = (visualCell.dx + .5 + offset.dx) * cellSize - renderedTokenSize / 2;
