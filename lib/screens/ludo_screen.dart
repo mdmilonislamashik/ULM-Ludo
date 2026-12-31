@@ -1661,14 +1661,11 @@ class _LudoScreenState extends State<LudoScreen> {
 
   int get _onlineBoardQuarterTurns {
     if (widget.isComputerMode || widget.isLocalMultiplayer) return 0;
-    // Canonical board: blue is bottom-left. Rotate only the local presentation
-    // so the connected player always sees their own corner at bottom-left.
-    switch (myColor) {
-      case 'red': return 1;
-      case 'yellow': return 2;
-      case 'green': return 3;
-      default: return 0;
-    }
+    // Online matches use a consistent 180-degree local presentation:
+    // the two teams that are normally at the top move to the bottom,
+    // while the bottom teams move to the top. This is visual-only;
+    // canonical token coordinates, turns and server state are unchanged.
+    return 2;
   }
 
   List<String> get _onlineDiceCornerOrder {
