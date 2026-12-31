@@ -240,7 +240,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(width: 7),
                         const Expanded(
                           child: Text('ULM Ludo Online',
-                            style: TextStyle(color: Colors.white, fontSize: 20,                              fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+                            style: TextStyle(color: Colors.white, fontSize: 20,
+                              fontWeight: FontWeight.w900, letterSpacing: 1.4)),
                         ),
                         IconButton(
                           tooltip: 'নোটিফিকেশন',
@@ -489,7 +490,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(child: Divider(color: Color(0xFF3A3B60))),
                     ]),
                     const SizedBox(height: 18),
-                    TextField(                      controller: _roomCodeController,
+                    TextField(
+                      controller: _roomCodeController,
                       keyboardType: TextInputType.number,
                       maxLength: 4,
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, letterSpacing: 5),
@@ -737,7 +739,8 @@ class _ComputerCornerPreview extends StatelessWidget {
       ]),
     );
   }
-}).hasMatch(code)) return;
+}
+).hasMatch(code)) return;
         // A join request must never accept a roomUpdated event for another room.
         if (!create && code != roomCode) return;
         if (totalPlayers < 2 || totalPlayers > 4 ||
@@ -836,7 +839,8 @@ class _ComputerCornerPreview extends StatelessWidget {
                         const SizedBox(width: 7),
                         const Expanded(
                           child: Text('ULM Ludo Online',
-                            style: TextStyle(color: Colors.white, fontSize: 20,                              fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+                            style: TextStyle(color: Colors.white, fontSize: 20,
+                              fontWeight: FontWeight.w900, letterSpacing: 1.4)),
                         ),
                         IconButton(
                           tooltip: 'নোটিফিকেশন',
@@ -1085,7 +1089,8 @@ class _ComputerCornerPreview extends StatelessWidget {
                       Expanded(child: Divider(color: Color(0xFF3A3B60))),
                     ]),
                     const SizedBox(height: 18),
-                    TextField(                      controller: _roomCodeController,
+                    TextField(
+                      controller: _roomCodeController,
                       keyboardType: TextInputType.number,
                       maxLength: 4,
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, letterSpacing: 5),
