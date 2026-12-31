@@ -1661,11 +1661,18 @@ class _LudoScreenState extends State<LudoScreen> {
 
   int get _onlineBoardQuarterTurns {
     if (widget.isComputerMode || widget.isLocalMultiplayer) return 0;
-    // Online matches use a consistent 180-degree local presentation:
-    // the two teams that are normally at the top move to the bottom,
-    // while the bottom teams move to the top. This is visual-only;
-    // canonical token coordinates, turns and server state are unchanged.
-    return 2;
+
+    // Keep the bottom-side players in the canonical orientation. Rotate
+    // only the top-side player's local view by 180 degrees so their own
+    // corner appears at the bottom on their phone. This is presentation-only;
+    // canonical token coordinates, turns and server state remain unchanged.
+    switch (myColor) {
+      case 'red':
+      case 'blue':
+        return 2;
+      default:
+        return 0;
+    }
   }
 
   List<String> get _onlineDiceCornerOrder {
