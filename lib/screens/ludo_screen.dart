@@ -655,16 +655,25 @@ class _LudoScreenState extends State<LudoScreen> {
         _animateDice(rollingColor, diceValue, () {
           if (!mounted) return;
           if (playerId == widget.userId) {
+            final movableTokens = List<int>.generate(4, (i) => i)
+                .where((i) => _isGutiMovable(myColor, i, diceValue))
+                .toList(growable: false);
             setState(() {
               _hasRolledDice = true;
-              final hasMove = List.generate(4, (i) => i)
-                  .any((i) => _isGutiMovable(myColor, i, diceValue));
-              _statusMessage = hasMove
-                  ? (diceValue == 6
-                      ? "ছক্কা! একটি ঘুঁটি বেছে নিন। ✨"
-                      : "হাইলাইট করা ঘুঁটি বেছে নিন।")
-                  : "এই দানে কোনো ঘুঁটি চালানো যাবে না।";
+              _statusMessage = movableTokens.isEmpty
+                  ? "এই দানে কোনো ঘুঁটি চালানো যাবে না।"
+                  : movableTokens.length == 1
+                      ? "একটিমাত্র ঘুঁটি চালানো সম্ভব—স্বয়ংক্রিয়ভাবে চাল দেওয়া হচ্ছে।"
+                      : (diceValue == 6
+                          ? "ছক্কা! একটি ঘুঁটি বেছে নিন। ✨"
+                          : "হাইলাইট করা ঘুঁটি বেছে নিন।");
             });
+            // If exactly one pawn is legal, there is no choice to make:
+            // submit that pawn automatically. Never auto-move when multiple
+            // pawns are legal; the player must choose the intended pawn.
+            if (movableTokens.length == 1) {
+              _onGutiTap(myColor, movableTokens.single);
+            }
             // The authoritative server automatically skips turns with no legal moves.
           }
         });
