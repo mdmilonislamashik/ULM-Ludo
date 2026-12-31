@@ -1862,7 +1862,12 @@ class _LudoScreenState extends State<LudoScreen> {
           for (final color in colorsList) {
             for (var i = 0; i < 4; i++) {
               final cell = _cellForToken(color, _gutiPositions[color]![i], i);
-              final key = cell[0].toString() + '-' + cell[1].toString();
+              // Stack membership must follow the exact cell currently being
+              // painted, including a pawn's temporary corner-transition cell.
+              final visualCell = _visualTokenCells['$color-$i'] ??
+                  Offset(cell[1].toDouble(), cell[0].toDouble());
+              final key = visualCell.dy.round().toString() + '-' +
+                  visualCell.dx.round().toString();
               tokensByCell.putIfAbsent(key, () => <String>[]).add('$color-$i');
             }
           }
@@ -1922,7 +1927,8 @@ class _LudoScreenState extends State<LudoScreen> {
                   _hasRolledDice &&
                   color == myColor &&
                   _isGutiMovable(color, i, _diceValue);
-              final cellKey = cell[0].toString() + '-' + cell[1].toString();
+              final cellKey = visualCell.dy.round().toString() + '-' +
+                  visualCell.dx.round().toString();
               final stack = tokensByCell[cellKey]!;
               final isStacked = stack.length > 1;
               final renderedTokenSize = isStacked
