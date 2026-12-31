@@ -1680,9 +1680,11 @@ class _LudoScreenState extends State<LudoScreen> {
     // only the top-side player's local view by 180 degrees so their own
     // corner appears at the bottom on their phone. This is presentation-only;
     // canonical token coordinates, turns and server state remain unchanged.
+    // Canonical seats: blue (bottom-left), red (bottom-right),
+    // yellow (top-right), green (top-left). Only top-side seats rotate.
     switch (myColor) {
-      case 'red':
-      case 'blue':
+      case 'green':
+      case 'yellow':
         return 2;
       default:
         return 0;
