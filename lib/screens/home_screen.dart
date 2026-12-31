@@ -139,7 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (!create && !RegExp(r'^\d{8}.hasMatch(roomCode)) {
-      _showMessage('সঠিক ৮ সংখ্যার রুম কোড লিখুন।');
+      _showMessage('সঠিক ৪ সংখ্যার রুম কোড লিখুন।');
       return;
     }
     if (_isConnecting) return;
@@ -152,7 +152,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _socketService.connectToServer(
       userId: username,
       onRoomUpdated: (code, players, totalPlayers) {
-        if (!mounted || _hasNavigated || !RegExp(r'^\d{8}$').hasMatch(code)) return;
+        if (!mounted || _hasNavigated || !RegExp(r'^\d{4}$').hasMatch(code)) return;
         // A join request must never accept a roomUpdated event for another room.
         if (!create && code != roomCode) return;
         if (totalPlayers < 2 || totalPlayers > 4 ||
@@ -192,12 +192,8 @@ class _HomeScreenState extends State<HomeScreen> {
       onStateSnapshot: (_) {},
     );
 
-    if (create) {
-      _socketService.createRoom(username, _selectedPlayers, preferredColor: _selectedHomeColor);
-    } else {
-      _socketService.joinRoom(username, roomCode, preferredColor: _selectedHomeColor);
-    }
-
+    // Start the timeout before emitting: a fast roomUpdated response must be
+    // able to cancel the timer instead of leaving a stale timeout behind.
     _connectionTimeout?.cancel();
     _connectionTimeout = Timer(const Duration(seconds: 18), () {
       if (!mounted || !_isConnecting || _hasNavigated) return;
@@ -205,6 +201,12 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => _isConnecting = false);
       _showMessage('সার্ভারের সঙ্গে সংযোগ করা যায়নি। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।');
     });
+
+    if (create) {
+      _socketService.createRoom(username, _selectedPlayers, preferredColor: _selectedHomeColor);
+    } else {
+      _socketService.joinRoom(username, roomCode, preferredColor: _selectedHomeColor);
+    }
   }
 
   InputDecoration _fieldDecoration(String label, IconData icon) {
@@ -510,9 +512,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     TextField(
                       controller: _roomCodeController,
                       keyboardType: TextInputType.number,
-                      maxLength: 8,
+                      maxLength: 4,
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, letterSpacing: 5),
-                      decoration: _fieldDecoration('৮ সংখ্যার রুম কোড', Icons.key_rounded).copyWith(counterText: ''),
+                      decoration: _fieldDecoration('৪ সংখ্যার রুম কোড', Icons.key_rounded).copyWith(counterText: ''),
                     ),
                     const SizedBox(height: 14),
                     SizedBox(
@@ -758,7 +760,7 @@ class _ComputerCornerPreview extends StatelessWidget {
   }
 }
 ).hasMatch(roomCode)) {
-      _showMessage('সঠিক ৮ সংখ্যার রুম কোড লিখুন।');
+      _showMessage('সঠিক ৪ সংখ্যার রুম কোড লিখুন।');
       return;
     }
     if (_isConnecting) return;
@@ -771,7 +773,7 @@ class _ComputerCornerPreview extends StatelessWidget {
     _socketService.connectToServer(
       userId: username,
       onRoomUpdated: (code, players, totalPlayers) {
-        if (!mounted || _hasNavigated || !RegExp(r'^\d{8}$').hasMatch(code)) return;
+        if (!mounted || _hasNavigated || !RegExp(r'^\d{4}$').hasMatch(code)) return;
         // A join request must never accept a roomUpdated event for another room.
         if (!create && code != roomCode) return;
         if (totalPlayers < 2 || totalPlayers > 4 ||
@@ -1129,9 +1131,9 @@ class _ComputerCornerPreview extends StatelessWidget {
                     TextField(
                       controller: _roomCodeController,
                       keyboardType: TextInputType.number,
-                      maxLength: 8,
+                      maxLength: 4,
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, letterSpacing: 5),
-                      decoration: _fieldDecoration('৮ সংখ্যার রুম কোড', Icons.key_rounded).copyWith(counterText: ''),
+                      decoration: _fieldDecoration('৪ সংখ্যার রুম কোড', Icons.key_rounded).copyWith(counterText: ''),
                     ),
                     const SizedBox(height: 14),
                     SizedBox(
