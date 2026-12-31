@@ -68,11 +68,6 @@ class SocketService {
       _isConnecting = true;
       debugPrint('Disconnected from Online Ludo server');
     });
-    newSocket.onConnectError((error) {
-      debugPrint('Socket connection error: $error');
-      onConnectionError?.call(error?.toString() ?? 'অজানা সংযোগ সমস্যা');
-    });
-
     _attachGameListeners(
       newSocket,
       userId: userId,
@@ -95,6 +90,7 @@ class SocketService {
       'gameStatus',
       'diceRolled',
       'stateSnapshot',
+      'connect_error',
     ]) {
       target.off(event);
     }
@@ -111,6 +107,10 @@ class SocketService {
     required Function(Map<String, dynamic>) onStateSnapshot,
     Function(String)? onConnectionError,
   }) {
+    target.on('connect_error', (error) {
+      debugPrint('Socket connection error: $error');
+      onConnectionError?.call(error?.toString() ?? 'অজানা সংযোগ সমস্যা');
+    });
     target.on('stateSnapshot', (data) {
       if (data is Map) onStateSnapshot(Map<String, dynamic>.from(data));
     });
