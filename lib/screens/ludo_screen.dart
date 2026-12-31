@@ -80,6 +80,8 @@ class _LudoScreenState extends State<LudoScreen> {
   String? _pendingMoveColor;
   int? _pendingMoveIndex;
   Timer? _moveResponseTimer;
+  Timer? _snapshotReconcileTimer;
+  bool _hasReceivedInitialOnlineSnapshot = false;
   final Set<String> _animatingTokens = <String>{};
   String? _celebratingTokenKey;
   final Map<String, Offset> _visualTokenCells = <String, Offset>{};
@@ -568,6 +570,11 @@ class _LudoScreenState extends State<LudoScreen> {
         final activePlayer = snapshot['activePlayer']?.toString() ?? '';
         final turnIndex = players.indexWhere((player) => player['id']?.toString() == activePlayer);
         final pendingDice = snapshot['pendingDice'];
+        // The first snapshot establishes the room baseline. Later snapshots
+        // must not teleport pawns before their matching playerMoved animation.
+        final isInitialSnapshot = !_hasReceivedInitialOnlineSnapshot;
+        _hasReceivedInitialOnlineSnapshot = true;
+        var hasUnanimatedPositionChange = false;
         var wasCaptured = false;
         for (final color in colorsList) {
           final values = rawPositions[color];
@@ -594,11 +601,18 @@ class _LudoScreenState extends State<LudoScreen> {
                 if (serverPosition < 0 || serverPosition > maxPosition) {
                   return _gutiPositions[color]![entry.key];
                 }
+                if (!isInitialSnapshot &&
+                    serverPosition != _gutiPositions[color]![entry.key]) {
+                  // A stateSnapshot can arrive before playerMoved on another
+                  // device. Hold the new value so the matching pawn event can
+                  // animate from the currently visible square instead of jumping.
+                  hasUnanimatedPositionChange = true;
+                  if (!_queuedOnlineMoveTargets.containsKey(tokenKey)) {
+                    _pendingSnapshotPositions[tokenKey] = serverPosition;
+                  }
+                  return _gutiPositions[color]![entry.key];
+                }
                 if (_isSubmittingMove || _onlineQueuedMoveCount > 0 || _animatingTokens.isNotEmpty) {
-                  // Once a playerMoved event identifies this exact pawn, that
-                  // event is authoritative for its destination. Ignore snapshots
-                  // for that pawn while its queued animation is in flight; an
-                  // older snapshot must never pull it (or another pawn) backward.
                   if (!_queuedOnlineMoveTargets.containsKey(tokenKey)) {
                     _pendingSnapshotPositions[tokenKey] = serverPosition;
                   }
@@ -641,6 +655,24 @@ class _LudoScreenState extends State<LudoScreen> {
           }
         });
         if (wasCaptured) HapticFeedback.mediumImpact();
+        if (hasUnanimatedPositionChange) {
+          _snapshotReconcileTimer?.cancel();
+          _snapshotReconcileTimer = Timer(const Duration(seconds: 3), () {
+            if (!mounted || _onlineQueuedMoveCount > 0) return;
+            final positions = Map<String, int>.from(_pendingSnapshotPositions);
+            _pendingSnapshotPositions.clear();
+            if (positions.isEmpty) return;
+            setState(() {
+              for (final entry in positions.entries) {
+                final parts = entry.key.split('-');
+                if (parts.length != 2) continue;
+                final index = int.tryParse(parts[1]);
+                if (index == null || !_gutiPositions.containsKey(parts[0]) || index < 0 || index > 3) continue;
+                _gutiPositions[parts[0]]![index] = entry.value;
+              }
+            });
+          });
+        }
       },
       onTurnUpdate: (isMyTurn, activePlayer) {
         _diceTimer?.cancel();
@@ -678,6 +710,13 @@ class _LudoScreenState extends State<LudoScreen> {
         // The server event identifies the exact pawn and is authoritative
         // for its destination. Keep snapshots from overwriting it mid-animation.
         final tokenKey = '$color-$gutiIndex';
+        final currentPosition = _gutiPositions[color]![gutiIndex];
+        final expectedPosition = currentPosition == 0 ? 1 : currentPosition + diceValue;
+        if (newPosition != expectedPosition || expectedPosition > maxPosition) {
+          if (mounted) setState(() => _statusMessage = 'চালের তথ্য মেলেনি—সার্ভারের অবস্থার সঙ্গে বোর্ড মিলিয়ে নেওয়া হচ্ছে।');
+          return;
+        }
+        _snapshotReconcileTimer?.cancel();
         _queuedOnlineMoveTargets[tokenKey] = newPosition;
         _pendingSnapshotPositions.remove(tokenKey);
         _animateOnlineTokenMove(color, gutiIndex, newPosition);
@@ -1083,6 +1122,7 @@ class _LudoScreenState extends State<LudoScreen> {
     _diceTimer?.cancel();
     _diceResponseTimer?.cancel();
     _moveResponseTimer?.cancel();
+    _snapshotReconcileTimer?.cancel();
     _aiTimer?.cancel();
     _yardAnimationTimer?.cancel();
     unawaited(_diceAudioPlayer.dispose());
