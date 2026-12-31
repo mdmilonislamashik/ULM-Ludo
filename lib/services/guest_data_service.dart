@@ -62,7 +62,7 @@ class GuestDataService {
     await prefs.setBool(_soundKey, enabled);
   }
 
-  static Future<void> addNotification(String message) async {
+  static Future<void> addNotification(String message, {Map<String, dynamic>? actionData}) async {
     final prefs = await SharedPreferences.getInstance();
     final items = prefs.getStringList(_notificationsKey) ?? <String>[];
     // Socket room snapshots can repeat; suppress identical notices within 30 seconds.
@@ -82,6 +82,7 @@ class GuestDataService {
     items.insert(0, jsonEncode({
       'message': message,
       'time': DateTime.now().toIso8601String(),
+      if (actionData != null) 'actionData': actionData,
     }));
     if (items.length > 60) items.removeRange(60, items.length);
     await prefs.setStringList(_notificationsKey, items);
