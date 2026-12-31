@@ -648,7 +648,7 @@ class _LudoScreenState extends State<LudoScreen> {
         if (_pendingMoveColor != null &&
             color == _pendingMoveColor &&
             gutiIndex != _pendingMoveIndex) {
-          _statusMessage = 'সার্ভার থেকে ভুল ঘুঁটির তথ্য এসেছে। গেমের অবস্থা পুনরায় মিলিয়ে নেওয়া হচ্ছে।';
+          if (mounted) setState(() => _statusMessage = 'সার্ভার থেকে ভুল ঘুঁটির তথ্য এসেছে। গেমের অবস্থা পুনরায় মিলিয়ে নেওয়া হচ্ছে।');
           return;
         }
         if (color == _pendingMoveColor && gutiIndex == _pendingMoveIndex) {
