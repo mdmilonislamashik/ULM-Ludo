@@ -1966,6 +1966,7 @@ class _LudoScreenState extends State<LudoScreen> {
           ],
         );
       },
+    );
   }
 
   Widget _build3DGuti(Color color, {double size = 24, bool enableGlow = false}) {
