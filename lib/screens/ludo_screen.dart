@@ -1704,9 +1704,7 @@ class _LudoScreenState extends State<LudoScreen> {
   }
 
   Widget _buildLudoGrid() {
-    return RotatedBox(
-      quarterTurns: _onlineBoardQuarterTurns,
-      child: LayoutBuilder(
+    return LayoutBuilder(
         builder: (context, constraints) {
           final cellSize = constraints.maxWidth / 15;
           final tokenSize = (cellSize * .88).clamp(16.0, 32.0);
@@ -1968,7 +1966,6 @@ class _LudoScreenState extends State<LudoScreen> {
           ],
         );
       },
-    );
   }
 
   Widget _build3DGuti(Color color, {double size = 24, bool enableGlow = false}) {
