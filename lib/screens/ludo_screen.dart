@@ -80,6 +80,12 @@ class _LudoScreenState extends State<LudoScreen> {
   final Set<String> _animatingTokens = <String>{};
   String? _celebratingTokenKey;
   final Map<String, Offset> _visualTokenCells = <String, Offset>{};
+  // Serialize server move events per token so overlapping socket updates cannot
+  // run two step animations against the same pawn at once.
+  final Map<String, Future<void>> _onlineMoveQueues = <String, Future<void>>{};
+  // Latest server positions received while a token is animating are applied
+  // after its queued moves finish, keeping the board authoritative.
+  final Map<String, int> _pendingSnapshotPositions = <String, int>{};
   Timer? _yardAnimationTimer;
   double _yardAnimationPhase = 0;
   Map<String, dynamic> _customization = <String, dynamic>{};
@@ -559,9 +565,13 @@ class _LudoScreenState extends State<LudoScreen> {
             if (values is List && values.length == 4) {
               _gutiPositions[color] = values.asMap().entries.map((entry) {
                 final tokenKey = '$color-${entry.key}';
-                return _animatingTokens.contains(tokenKey)
-                    ? _gutiPositions[color]![entry.key]
-                    : (entry.value as num).toInt();
+                final serverPosition = (entry.value as num).toInt();
+                if (_animatingTokens.contains(tokenKey) ||
+                    _onlineMoveQueues.containsKey(tokenKey)) {
+                  _pendingSnapshotPositions[tokenKey] = serverPosition;
+                  return _gutiPositions[color]![entry.key];
+                }
+                return serverPosition;
               }).toList();
             }
           }
@@ -678,8 +688,33 @@ class _LudoScreenState extends State<LudoScreen> {
     });
   }
 
-  Future<void> _animateOnlineTokenMove(String color, int index, int target) async {
-    if (!mounted || !_gutiPositions.containsKey(color) || index < 0 || index > 3) return;
+  Future<void> _animateOnlineTokenMove(String color, int index, int target) {
+    if (!mounted || !_gutiPositions.containsKey(color) || index < 0 || index > 3) {
+      return Future<void>.value();
+    }
+    final tokenKey = '$color-$index';
+    final previous = _onlineMoveQueues[tokenKey] ?? Future<void>.value();
+    final queued = previous.catchError((_) {}).then((_) {
+      return _runOnlineTokenMove(color, index, target);
+    });
+    _onlineMoveQueues[tokenKey] = queued;
+    return queued.whenComplete(() {
+      // Only the newest queued operation may release the queue and reconcile
+      // the latest full-state snapshot received from the server.
+      if (!identical(_onlineMoveQueues[tokenKey], queued)) return;
+      _onlineMoveQueues.remove(tokenKey);
+      final authoritativePosition = _pendingSnapshotPositions.remove(tokenKey);
+      if (mounted && authoritativePosition != null) {
+        setState(() {
+          _gutiPositions[color]![index] = authoritativePosition;
+          _visualTokenCells.remove(tokenKey);
+        });
+      }
+    });
+  }
+
+  Future<void> _runOnlineTokenMove(String color, int index, int target) async {
+    if (!mounted) return;
     final tokenKey = '$color-$index';
     final start = _gutiPositions[color]![index];
     _animatingTokens.add(tokenKey);
@@ -690,8 +725,7 @@ class _LudoScreenState extends State<LudoScreen> {
           await _animateTokenStep(color, index, step == 1 && start == 0 ? 0 : step - 1, step);
         }
       } else if (target < start) {
-        // A captured online token must travel backwards along its own route
-        // instead of disappearing from the track and jumping to its yard.
+        // A captured online token retraces its own route one square at a time.
         for (var step = start; step > target; step--) {
           if (!mounted) return;
           await _animateTokenStep(color, index, step, step - 1);
