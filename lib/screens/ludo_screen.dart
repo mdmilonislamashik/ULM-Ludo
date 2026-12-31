@@ -1240,8 +1240,8 @@ class _LudoScreenState extends State<LudoScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
-                                  _buildCornerDice('green', diceGutter),
-                                  _buildCornerDice('yellow', diceGutter),
+                                  _buildCornerDice(_onlineDiceCornerOrder[0], diceGutter),
+                                  _buildCornerDice(_onlineDiceCornerOrder[1], diceGutter),
                                 ],
                               ),
                             ),
@@ -1252,8 +1252,8 @@ class _LudoScreenState extends State<LudoScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
-                                  _buildCornerDice('blue', diceGutter),
-                                  _buildCornerDice('red', diceGutter),
+                                  _buildCornerDice(_onlineDiceCornerOrder[2], diceGutter),
+                                  _buildCornerDice(_onlineDiceCornerOrder[3], diceGutter),
                                 ],
                               ),
                             ),
@@ -1659,46 +1659,100 @@ class _LudoScreenState extends State<LudoScreen> {
     );
   }
 
+  int get _onlineBoardQuarterTurns {
+    if (widget.isComputerMode || widget.isLocalMultiplayer) return 0;
+    // Canonical board: blue is bottom-left. Rotate only the local presentation
+    // so the connected player always sees their own corner at bottom-left.
+    switch (myColor) {
+      case 'red': return 1;
+      case 'yellow': return 2;
+      case 'green': return 3;
+      default: return 0;
+    }
+  }
+
+  List<String> get _onlineDiceCornerOrder {
+    switch (_onlineBoardQuarterTurns) {
+      case 1: return const ['blue', 'green', 'red', 'yellow'];
+      case 2: return const ['red', 'blue', 'yellow', 'green'];
+      case 3: return const ['yellow', 'red', 'green', 'blue'];
+      default: return const ['green', 'yellow', 'blue', 'red'];
+    }
+  }
+
+  Offset _stackedTokenOffset(int index, int count) {
+    if (count <= 1) return Offset.zero;
+    if (count == 2) return Offset(index == 0 ? -.21 : .21, 0);
+    if (count == 3) {
+      const positions = [Offset(-.20, -.16), Offset(.20, -.16), Offset(0, .20)];
+      return positions[index];
+    }
+    if (count == 4) {
+      const positions = [
+        Offset(-.21, -.21), Offset(.21, -.21),
+        Offset(-.21, .21), Offset(.21, .21),
+      ];
+      return positions[index];
+    }
+    final columnCount = min(4, count);
+    final row = index ~/ columnCount;
+    final column = index % columnCount;
+    final rowCount = (count / columnCount).ceil();
+    return Offset(
+      (column - (columnCount - 1) / 2) * .17,
+      (row - (rowCount - 1) / 2) * .17,
+    );
+  }
+
   Widget _buildLudoGrid() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cellSize = constraints.maxWidth / 15;
-        final tokenSize = (cellSize * .88).clamp(16.0, 32.0);
-        final visibleTokens = <Widget>[];
+    return RotatedBox(
+      quarterTurns: _onlineBoardQuarterTurns,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final cellSize = constraints.maxWidth / 15;
+          final tokenSize = (cellSize * .88).clamp(16.0, 32.0);
+          final visibleTokens = <Widget>[];
+          final tokensByCell = <String, List<String>>{};
+          for (final color in colorsList) {
+            for (var i = 0; i < 4; i++) {
+              final cell = _cellForToken(color, _gutiPositions[color]![i], i);
+              final key = cell[0].toString() + '-' + cell[1].toString();
+              tokensByCell.putIfAbsent(key, () => <String>[]).add('$color-$i');
+            }
+          }
 
-        // Render every assigned seat. In a two-player match the second
-        // player may be yellow or green, so player-count based color hiding
-        // incorrectly made the opponent's four tokens invisible.
-        for (final color in colorsList) {
-          for (var i = 0; i < 4; i++) {
-            final position = _gutiPositions[color]![i];
-            final cell = _cellForToken(color, position, i);
-            final visualCell = _visualTokenCells['$color-$i'] ??
-                Offset(cell[1].toDouble(), cell[0].toDouble());
-            final canTap = _isMyTurn &&
-                _hasRolledDice &&
-                color == myColor &&
-                _isGutiMovable(color, i, _diceValue);
-            // Slight offsets keep stacked tokens individually visible and tappable.
-            const offsets = <Offset>[
-              Offset(-.16, -.16),
-              Offset(.16, -.16),
-              Offset(-.16, .16),
-              Offset(.16, .16),
-            ];
-            final offset = offsets[i];
-            final left = (visualCell.dx + .5 + offset.dx) * cellSize - tokenSize / 2;
-            final top = (visualCell.dy + .5 + offset.dy) * cellSize - tokenSize / 2;
+          // Render all tokens, assigning a distinct stable slot to every pawn
+          // sharing a square. Server positions remain canonical and untouched.
+          for (final color in colorsList) {
+            for (var i = 0; i < 4; i++) {
+              final position = _gutiPositions[color]![i];
+              final cell = _cellForToken(color, position, i);
+              final visualCell = _visualTokenCells['$color-$i'] ??
+                  Offset(cell[1].toDouble(), cell[0].toDouble());
+              final canTap = _isMyTurn &&
+                  _hasRolledDice &&
+                  color == myColor &&
+                  _isGutiMovable(color, i, _diceValue);
+              final cellKey = cell[0].toString() + '-' + cell[1].toString();
+              final stack = tokensByCell[cellKey]!;
+              final stackIndex = stack.indexOf('$color-$i');
+              final isStacked = stack.length > 1;
+              final renderedTokenSize = isStacked
+                  ? (cellSize * .62).clamp(14.0, 25.0)
+                  : tokenSize;
+              final offset = _stackedTokenOffset(stackIndex, stack.length);
+              final left = (visualCell.dx + .5 + offset.dx) * cellSize - renderedTokenSize / 2;
+              final top = (visualCell.dy + .5 + offset.dy) * cellSize - renderedTokenSize / 2;
 
-            visibleTokens.add(
+              visibleTokens.add(
               AnimatedPositioned(
                 key: ValueKey<String>('token-$color-$i'),
                 duration: const Duration(milliseconds: 55),
                 curve: Curves.linear,
                 left: left,
                 top: top,
-                width: tokenSize,
-                height: tokenSize,
+                width: renderedTokenSize,
+                height: renderedTokenSize,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => _onGutiTap(color, i),
@@ -1716,8 +1770,8 @@ class _LudoScreenState extends State<LudoScreen> {
                           if (canTap)
                             AnimatedContainer(
                               duration: const Duration(milliseconds: 180),
-                              width: tokenSize * 1.58,
-                              height: tokenSize * 1.58,
+                              width: renderedTokenSize * 1.58,
+                              height: renderedTokenSize * 1.58,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: const Color(0xFF8FFFF0).withOpacity(.20 + .16 * (.5 + .5 * sin(_yardAnimationPhase * 2))),
@@ -1730,7 +1784,7 @@ class _LudoScreenState extends State<LudoScreen> {
                             ),
                           _build3DGuti(
                             _colorFor(color),
-                            size: tokenSize,
+                            size: renderedTokenSize,
                             enableGlow: canTap || _celebratingTokenKey == '$color-$i',
                           ),
                         ],
@@ -1915,6 +1969,7 @@ class _LudoScreenState extends State<LudoScreen> {
           ],
         );
       },
+    ),
     );
   }
 
