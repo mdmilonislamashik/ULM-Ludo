@@ -712,7 +712,7 @@ class _LudoScreenState extends State<LudoScreen> {
     });
     _onlineMoveQueue = queued;
     return queued.whenComplete(() {
-      _onlineQueuedMoveCount = (_onlineQueuedMoveCount - 1).clamp(0, 1 << 30);
+      if (_onlineQueuedMoveCount > 0) _onlineQueuedMoveCount--;
       if (!mounted || _onlineQueuedMoveCount != 0) return;
 
       // Reconcile all pawns together only after the entire event burst has
