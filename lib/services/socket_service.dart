@@ -131,12 +131,29 @@ class SocketService {
     });
     target.on('playerMoved', (data) {
       if (data is! Map) return;
-      onPlayerMoved(
-        data['color']?.toString() ?? '',
-        (data['gutiIndex'] as num?)?.toInt() ?? 0,
-        (data['newPosition'] as num?)?.toInt() ?? 0,
-        (data['diceValue'] as num?)?.toInt() ?? 1,
-      );
+      final color = data['color']?.toString() ?? '';
+      final rawIndex = data['gutiIndex'];
+      final rawPosition = data['newPosition'];
+      final rawDice = data['diceValue'];
+      // Never default a missing pawn index to zero: that can animate a
+      // completely different pawn when the server sends a partial payload.
+      if (!const {'green', 'yellow', 'blue', 'red'}.contains(color) ||
+          rawIndex is! num ||
+          rawPosition is! num ||
+          rawDice is! num) {
+        debugPrint('Ignored malformed playerMoved event: $data');
+        return;
+      }
+      final gutiIndex = rawIndex.toInt();
+      final newPosition = rawPosition.toInt();
+      final diceValue = rawDice.toInt();
+      if (gutiIndex < 0 || gutiIndex > 3 ||
+          newPosition < 0 || newPosition > 57 ||
+          diceValue < 1 || diceValue > 6) {
+        debugPrint('Ignored out-of-range playerMoved event: $data');
+        return;
+      }
+      onPlayerMoved(color, gutiIndex, newPosition, diceValue);
     });
     target.on('gameStatus', (data) {
       if (data is Map) onGameStatus(data['message']?.toString() ?? '');
