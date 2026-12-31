@@ -77,6 +77,9 @@ class _LudoScreenState extends State<LudoScreen> {
   final List<String> _winnerColors = <String>[];
   bool _soundEnabled = true;
   bool _isSubmittingMove = false;
+  String? _pendingMoveColor;
+  int? _pendingMoveIndex;
+  Timer? _moveResponseTimer;
   final Set<String> _animatingTokens = <String>{};
   String? _celebratingTokenKey;
   final Map<String, Offset> _visualTokenCells = <String, Offset>{};
@@ -537,7 +540,18 @@ class _LudoScreenState extends State<LudoScreen> {
       userId: widget.userId,
       onRoomUpdated: (roomCode, players, totalPlayers) {
         if (players.isNotEmpty) {
-          unawaited(GuestDataService.addNotification('রুম $roomCode-এ খেলোয়াড় সংযুক্ত: ${players.join(', ')}'));
+          unawaited(GuestDataService.addNotification(
+            'রুম $roomCode-এ খেলোয়াড় সংযুক্ত: ${players.join(', ')}',
+            actionData: {
+              'type': 'reconnect_room',
+              'roomCode': roomCode,
+              'userId': widget.userId,
+              'players': players,
+              'totalPlayers': totalPlayers,
+              'preferredColor': widget.preferredColor,
+              'boardTheme': widget.boardTheme,
+            },
+          ));
         }
       },
       onStateSnapshot: (snapshot) {
@@ -569,7 +583,7 @@ class _LudoScreenState extends State<LudoScreen> {
               _gutiPositions[color] = values.asMap().entries.map((entry) {
                 final tokenKey = '$color-${entry.key}';
                 final serverPosition = (entry.value as num).toInt();
-                if (_onlineQueuedMoveCount > 0 || _animatingTokens.isNotEmpty) {
+                if (_isSubmittingMove || _onlineQueuedMoveCount > 0 || _animatingTokens.isNotEmpty) {
                   _pendingSnapshotPositions[tokenKey] = serverPosition;
                   return _gutiPositions[color]![entry.key];
                 }
@@ -605,7 +619,6 @@ class _LudoScreenState extends State<LudoScreen> {
             _hasVisibleDiceResult = true;
           }
           _gameFinished = snapshot['status'] == 'finished';
-          _isSubmittingMove = false;
           if (_gameFinished) {
             _statusMessage = '🏆 ${snapshot['winner'] ?? 'খেলোয়াড়'} গেম জিতেছেন!';
           }
@@ -630,9 +643,22 @@ class _LudoScreenState extends State<LudoScreen> {
         });
       },
       onPlayerMoved: (color, gutiIndex, newPosition, diceValue) {
-        // Dice animation is driven only by onDiceRolled. A move event must
-        // animate the pawn only; replaying the die here made every client
-        // roll again when any player moved.
+        // Never animate a different local pawn if the server echoes a mismatched
+        // index. The pending move timeout will reconcile from the next snapshot.
+        if (_pendingMoveColor != null &&
+            color == _pendingMoveColor &&
+            gutiIndex != _pendingMoveIndex) {
+          if (mounted) setState(() => _statusMessage = 'সার্ভার থেকে ভুল ঘুঁটির তথ্য এসেছে। গেমের অবস্থা পুনরায় মিলিয়ে নেওয়া হচ্ছে।');
+          return;
+        }
+        if (color == _pendingMoveColor && gutiIndex == _pendingMoveIndex) {
+          _moveResponseTimer?.cancel();
+          _moveResponseTimer = null;
+          _pendingMoveColor = null;
+          _pendingMoveIndex = null;
+          if (mounted) setState(() => _isSubmittingMove = false);
+        }
+        // Animate only the exact token identified by the server event.
         _animateOnlineTokenMove(color, gutiIndex, newPosition);
       },
       onGameStatus: (status) {
@@ -648,7 +674,13 @@ class _LudoScreenState extends State<LudoScreen> {
           _isRolling = false;
           _rollingDiceColor = null;
           _isSubmittingMove = false;
-          _statusMessage = status;        });      },
+          _pendingMoveColor = null;
+          _pendingMoveIndex = null;
+          _moveResponseTimer?.cancel();
+          _moveResponseTimer = null;
+          _statusMessage = status;
+        });
+      },
       onDiceRolled: (playerId, diceValue) {
         _diceResponseTimer?.cancel();
         _diceResponseTimer = null;
@@ -995,7 +1027,30 @@ class _LudoScreenState extends State<LudoScreen> {
     }
     final currentPos = _gutiPositions[myColor]![selectedIndex];
     final nextPos = currentPos == 0 ? 1 : currentPos + _diceValue;
-    setState(() => _isSubmittingMove = true);
+    setState(() {
+      _isSubmittingMove = true;
+      _pendingMoveColor = myColor;
+      _pendingMoveIndex = selectedIndex;
+    });
+    _moveResponseTimer?.cancel();
+    _moveResponseTimer = Timer(const Duration(seconds: 8), () {
+      if (!mounted || !_isSubmittingMove) return;
+      setState(() {
+        _isSubmittingMove = false;
+        _pendingMoveColor = null;
+        _pendingMoveIndex = null;
+        _statusMessage = 'চালটি সার্ভার নিশ্চিত করেনি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।';
+        for (final entry in _pendingSnapshotPositions.entries) {
+          final parts = entry.key.split('-');
+          if (parts.length != 2) continue;
+          final index = int.tryParse(parts[1]);
+          if (index != null && _gutiPositions.containsKey(parts[0]) && index >= 0 && index < 4) {
+            _gutiPositions[parts[0]]![index] = entry.value;
+          }
+        }
+        _pendingSnapshotPositions.clear();
+      });
+    });
     _socketService.sendMove(widget.roomCode, myColor, selectedIndex, nextPos, _diceValue);
   }
 
@@ -1004,6 +1059,7 @@ class _LudoScreenState extends State<LudoScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _diceTimer?.cancel();
     _diceResponseTimer?.cancel();
+    _moveResponseTimer?.cancel();
     _aiTimer?.cancel();
     _yardAnimationTimer?.cancel();
     unawaited(_diceAudioPlayer.dispose());
@@ -1791,8 +1847,8 @@ class _LudoScreenState extends State<LudoScreen> {
           // Keep a pawn's slot fixed on a square even when the stack shrinks.
           // Otherwise the remaining pawn recenters and appears to move by itself.
           const stableSlots = <Offset>[
-            Offset(-.21, -.21), Offset(.21, -.21),
-            Offset(-.21, .21), Offset(.21, .21),
+            Offset(-.29, -.29), Offset(.29, -.29),
+            Offset(-.29, .29), Offset(.29, .29),
           ];
           for (final entry in tokensByCell.entries) {
             if (entry.value.length < 2) continue;
@@ -1828,7 +1884,7 @@ class _LudoScreenState extends State<LudoScreen> {
               final stack = tokensByCell[cellKey]!;
               final isStacked = stack.length > 1;
               final renderedTokenSize = isStacked
-                  ? (cellSize * .62).clamp(14.0, 25.0)
+                  ? (cellSize * .40).clamp(12.0, 19.0)
                   : tokenSize;
               final offset = _stableCellTokenOffsets['$cellKey|$color-$i'] ?? Offset.zero;
               final left = (visualCell.dx + .5 + offset.dx) * cellSize - renderedTokenSize / 2;

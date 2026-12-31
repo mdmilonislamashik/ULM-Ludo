@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/guest_data_service.dart';
+import '../services/socket_service.dart';
+import 'ludo_screen.dart';
 
 class NotificationCenterScreen extends StatefulWidget {
   const NotificationCenterScreen({super.key});
@@ -11,6 +14,9 @@ class NotificationCenterScreen extends StatefulWidget {
 class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
+  bool _reconnecting = false;
+  final SocketService _socketService = SocketService();
+  Timer? _reconnectTimeout;
 
   @override
   void initState() {
@@ -25,6 +31,68 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
       _items = items;
       _loading = false;
     });
+  }
+
+  Future<void> _reconnect(Map<String, dynamic> actionData) async {
+    if (_reconnecting) return;
+    final roomCode = actionData['roomCode']?.toString() ?? '';
+    final userId = actionData['userId']?.toString() ?? '';
+    if (roomCode.isEmpty || userId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('এই নোটিফিকেশনে রুমে ফেরার তথ্য নেই।')),
+      );
+      return;
+    }
+    setState(() => _reconnecting = true);
+    var navigated = false;
+    _reconnectTimeout?.cancel();
+    _reconnectTimeout = Timer(const Duration(seconds: 18), () {
+      if (!mounted || navigated) return;
+      setState(() => _reconnecting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('রুমে পুনরায় সংযোগ করা যায়নি। রুমটি চালু আছে কি না পরীক্ষা করুন।')),
+      );
+    });
+    _socketService.connectToServer(
+      userId: userId,
+      onRoomUpdated: (code, players, totalPlayers) {
+        if (!mounted || navigated || code != roomCode) return;
+        navigated = true;
+        _reconnectTimeout?.cancel();
+        setState(() => _reconnecting = false);
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => LudoScreen(
+            userId: userId,
+            roomCode: roomCode,
+            totalPlayers: (actionData['totalPlayers'] as num?)?.toInt() ?? totalPlayers,
+            allPlayers: players,
+            preferredColor: actionData['preferredColor']?.toString() ?? 'blue',
+            boardTheme: actionData['boardTheme']?.toString() ?? 'royal',
+          ),
+        ));
+      },
+      onTurnUpdate: (_, __) {},
+      onPlayerMoved: (_, __, ___, ____) {},
+      onGameStatus: (message) {
+        if (!mounted || navigated || message.isEmpty) return;
+        _reconnectTimeout?.cancel();
+        setState(() => _reconnecting = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      },
+      onDiceRolled: (_, __) {},
+      onStateSnapshot: (_) {},
+    );
+    _socketService.joinRoom(
+      userId,
+      roomCode,
+      preferredColor: actionData['preferredColor']?.toString() ?? 'blue',
+    );
+  }
+
+  @override
+  void dispose() {
+    _reconnectTimeout?.cancel();
+    super.dispose();
   }
 
   @override
@@ -87,6 +155,23 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                                     '${time.toLocal()}',
                                     style: const TextStyle(
                                         color: Colors.white54, fontSize: 11),
+                                  ),
+                                ],
+                                if (item['actionData'] is Map &&
+                                    (item['actionData'] as Map)['type'] == 'reconnect_room') ...[
+                                  const SizedBox(height: 10),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: FilledButton.icon(
+                                      onPressed: _reconnecting
+                                          ? null
+                                          : () => _reconnect(Map<String, dynamic>.from(item['actionData'] as Map)),
+                                      icon: _reconnecting
+                                          ? const SizedBox(width: 16, height: 16,
+                                              child: CircularProgressIndicator(strokeWidth: 2))
+                                          : const Icon(Icons.wifi_find_rounded),
+                                      label: Text(_reconnecting ? 'সংযোগ হচ্ছে…' : 'রুমে আবার কানেক্ট করুন'),
+                                    ),
                                   ),
                                 ],
                               ],

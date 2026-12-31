@@ -130,6 +130,10 @@ class _HomeScreenState extends State<HomeScreen> {
     ));
   }
 
+  bool _isValidRoomCode(String code) =>
+      code.length == 4 &&
+      code.codeUnits.every((unit) => unit >= 48 && unit <= 57);
+
   void _connect({required bool create}) {
     final username = _usernameController.text.trim();
     final roomCode = _roomCodeController.text.trim();
@@ -138,7 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _showMessage('প্রথমে আপনার নাম লিখুন।');
       return;
     }
-    if (!create && !RegExp(r'^\d{4}$').hasMatch(roomCode)) {
+    if (!create && !_isValidRoomCode(roomCode)) {
       _showMessage('সঠিক ৪ সংখ্যার রুম কোড লিখুন।');
       return;
     }
@@ -152,7 +156,11 @@ class _HomeScreenState extends State<HomeScreen> {
     _socketService.connectToServer(
       userId: username,
       onRoomUpdated: (code, players, totalPlayers) {
-        if (!mounted || _hasNavigated || code.isEmpty) return;
+        if (!mounted || _hasNavigated || !_isValidRoomCode(code)) return;
+        if (!create && code != roomCode) return;
+        if (totalPlayers < 2 || totalPlayers > 4 ||
+            players.isEmpty || players.length > totalPlayers ||
+            !players.any((player) => player.trim().toLowerCase() == username.toLowerCase())) return;
         _connectionTimeout?.cancel();
         _connectionTimeout = null;
         _hasNavigated = true;
@@ -171,22 +179,19 @@ class _HomeScreenState extends State<HomeScreen> {
       onTurnUpdate: (_, __) {},
       onPlayerMoved: (_, __, ___, ____) {},
       onGameStatus: (message) {
-        if (message.isNotEmpty) {
-          _connectionTimeout?.cancel();
-          _connectionTimeout = null;
-          if (mounted) setState(() => _isConnecting = false);
-          _showMessage(message);
-        }
+        if (message.isNotEmpty) _showMessage(message);
+      },
+      onConnectionError: (message) {
+        if (!mounted || _hasNavigated) return;
+        _connectionTimeout?.cancel();
+        _connectionTimeout = null;
+        setState(() => _isConnecting = false);
+        _socketService.disconnect();
+        _showMessage('অনলাইন সার্ভারে সংযোগ ব্যর্থ: $message');
       },
       onDiceRolled: (_, __) {},
       onStateSnapshot: (_) {},
     );
-
-    if (create) {
-      _socketService.createRoom(username, _selectedPlayers, preferredColor: _selectedHomeColor);
-    } else {
-      _socketService.joinRoom(username, roomCode, preferredColor: _selectedHomeColor);
-    }
 
     _connectionTimeout?.cancel();
     _connectionTimeout = Timer(const Duration(seconds: 18), () {
@@ -195,6 +200,12 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => _isConnecting = false);
       _showMessage('সার্ভারের সঙ্গে সংযোগ করা যায়নি। ইন্টারনেট পরীক্ষা করে আবার চেষ্টা করুন।');
     });
+
+    if (create) {
+      _socketService.createRoom(username, _selectedPlayers, preferredColor: _selectedHomeColor);
+    } else {
+      _socketService.joinRoom(username, roomCode, preferredColor: _selectedHomeColor);
+    }
   }
 
   InputDecoration _fieldDecoration(String label, IconData icon) {

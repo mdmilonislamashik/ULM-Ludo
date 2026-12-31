@@ -21,6 +21,7 @@ class SocketService {
     required Function(String) onGameStatus,
     required Function(String, int) onDiceRolled,
     required Function(Map<String, dynamic>) onStateSnapshot,
+    Function(String)? onConnectionError,
   }) {
     final existing = socket;
     if (existing != null) {
@@ -34,6 +35,7 @@ class SocketService {
         onGameStatus: onGameStatus,
         onDiceRolled: onDiceRolled,
         onStateSnapshot: onStateSnapshot,
+        onConnectionError: onConnectionError,
       );
       if (existing.connected) {
         _isConnecting = false;
@@ -66,10 +68,6 @@ class SocketService {
       _isConnecting = true;
       debugPrint('Disconnected from Online Ludo server');
     });
-    newSocket.onConnectError((error) {
-      debugPrint('Socket connection error: $error');
-    });
-
     _attachGameListeners(
       newSocket,
       userId: userId,
@@ -79,6 +77,7 @@ class SocketService {
       onGameStatus: onGameStatus,
       onDiceRolled: onDiceRolled,
       onStateSnapshot: onStateSnapshot,
+      onConnectionError: onConnectionError,
     );
     newSocket.connect();
   }
@@ -91,6 +90,7 @@ class SocketService {
       'gameStatus',
       'diceRolled',
       'stateSnapshot',
+      'connect_error',
     ]) {
       target.off(event);
     }
@@ -105,7 +105,12 @@ class SocketService {
     required Function(String) onGameStatus,
     required Function(String, int) onDiceRolled,
     required Function(Map<String, dynamic>) onStateSnapshot,
+    Function(String)? onConnectionError,
   }) {
+    target.on('connect_error', (error) {
+      debugPrint('Socket connection error: $error');
+      onConnectionError?.call(error?.toString() ?? 'অজানা সংযোগ সমস্যা');
+    });
     target.on('stateSnapshot', (data) {
       if (data is Map) onStateSnapshot(Map<String, dynamic>.from(data));
     });
@@ -113,7 +118,10 @@ class SocketService {
       if (data is! Map) return;
       final roomCode = data['roomCode']?.toString() ?? '';
       if (roomCode.isNotEmpty) _lastRoomCode = roomCode;
-      final players = List<String>.from(data['players'] ?? const []);
+      final rawPlayers = data['players'];
+      final players = rawPlayers is List
+          ? rawPlayers.map((player) => player.toString()).toList()
+          : <String>[];
       onRoomUpdated(roomCode, players, (data['totalPlayers'] as num?)?.toInt() ?? players.length);
     });
     target.on('turnUpdate', (data) {
