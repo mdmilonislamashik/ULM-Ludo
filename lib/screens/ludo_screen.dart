@@ -1812,7 +1812,6 @@ class _LudoScreenState extends State<LudoScreen> {
                   _isGutiMovable(color, i, _diceValue);
               final cellKey = cell[0].toString() + '-' + cell[1].toString();
               final stack = tokensByCell[cellKey]!;
-              final stackIndex = stack.indexOf('$color-$i');
               final isStacked = stack.length > 1;
               final renderedTokenSize = isStacked
                   ? (cellSize * .62).clamp(14.0, 25.0)
