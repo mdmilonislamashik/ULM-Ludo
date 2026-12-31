@@ -608,7 +608,6 @@ class _LudoScreenState extends State<LudoScreen> {
             _hasVisibleDiceResult = true;
           }
           _gameFinished = snapshot['status'] == 'finished';
-          _isSubmittingMove = false;
           if (_gameFinished) {
             _statusMessage = '🏆 ${snapshot['winner'] ?? 'খেলোয়াড়'} গেম জিতেছেন!';
           }
@@ -658,6 +657,8 @@ class _LudoScreenState extends State<LudoScreen> {
           _isRolling = false;
           _rollingDiceColor = null;
           _isSubmittingMove = false;
+          _pendingMoveColor = null;
+          _pendingMoveIndex = null;
           _statusMessage = status;        });      },
       onDiceRolled: (playerId, diceValue) {
         _diceResponseTimer?.cancel();
