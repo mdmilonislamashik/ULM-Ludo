@@ -156,7 +156,8 @@ class _HomeScreenState extends State<HomeScreen> {
         // A join request must never accept a roomUpdated event for another room.
         if (!create && code != roomCode) return;
         if (totalPlayers < 2 || totalPlayers > 4 ||
-            players.isEmpty || players.length > totalPlayers) return;
+            players.isEmpty || players.length > totalPlayers ||
+            !players.any((player) => player.trim().toLowerCase() == username.toLowerCase())) return;
         _connectionTimeout?.cancel();
         _connectionTimeout = null;
         _hasNavigated = true;
@@ -175,12 +176,9 @@ class _HomeScreenState extends State<HomeScreen> {
       onTurnUpdate: (_, __) {},
       onPlayerMoved: (_, __, ___, ____) {},
       onGameStatus: (message) {
-        if (message.isNotEmpty) {
-          _connectionTimeout?.cancel();
-          _connectionTimeout = null;
-          if (mounted) setState(() => _isConnecting = false);
-          _showMessage(message);
-        }
+        // Status messages can be informational (for example, room waiting state).
+        // Keep the connection timeout active until roomUpdated confirms entry.
+        if (message.isNotEmpty) _showMessage(message);
       },
       onConnectionError: (message) {
         if (!mounted || _hasNavigated) return;
