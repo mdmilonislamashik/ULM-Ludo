@@ -130,6 +130,10 @@ class _HomeScreenState extends State<HomeScreen> {
     ));
   }
 
+  bool _isValidRoomCode(String code) =>
+      code.length == 4 &&
+      code.codeUnits.every((unit) => unit >= 48 && unit <= 57);
+
   void _connect({required bool create}) {
     final username = _usernameController.text.trim();
     final roomCode = _roomCodeController.text.trim();
@@ -138,7 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _showMessage('প্রথমে আপনার নাম লিখুন।');
       return;
     }
-    if (!create && !RegExp(r'^\d{4}
+    if (!create && !_isValidRoomCode(roomCode)) {
       _showMessage('সঠিক ৪ সংখ্যার রুম কোড লিখুন।');
       return;
     }
@@ -152,7 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _socketService.connectToServer(
       userId: username,
       onRoomUpdated: (code, players, totalPlayers) {
-        if (!mounted || _hasNavigated || !RegExp(r'^\d{4}$').hasMatch(code)) return;
+        if (!mounted || _hasNavigated || !_isValidRoomCode(code)) return;
         // A join request must never accept a roomUpdated event for another room.
         if (!create && code != roomCode) return;
         if (totalPlayers < 2 || totalPlayers > 4 ||
