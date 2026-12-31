@@ -152,7 +152,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _socketService.connectToServer(
       userId: username,
       onRoomUpdated: (code, players, totalPlayers) {
-        if (!mounted || _hasNavigated || !RegExp(r'^\\d{4}$').hasMatch(code)) return;
+        if (!mounted || _hasNavigated || !RegExp(r'^\d{4}$').hasMatch(code)) return;
         // A join request must never accept a roomUpdated event for another room.
         if (!create && code != roomCode) return;
         if (totalPlayers < 2 || totalPlayers > 4 ||
