@@ -80,6 +80,8 @@ class _LudoScreenState extends State<LudoScreen> {
   final Set<String> _animatingTokens = <String>{};
   String? _celebratingTokenKey;
   final Map<String, Offset> _visualTokenCells = <String, Offset>{};
+  // Preserve each pawn's visual slot on a square when another pawn leaves it.
+  final Map<String, Offset> _stableCellTokenOffsets = <String, Offset>{};
   // Serialize server move events per token so overlapping socket updates cannot
   // run two step animations against the same pawn at once.
   final Map<String, Future<void>> _onlineMoveQueues = <String, Future<void>>{};
@@ -965,24 +967,12 @@ class _LudoScreenState extends State<LudoScreen> {
   void _onGutiTap(String color, int gutiIndex) {
     if (!_isMyTurn || !_hasRolledDice || _isSubmittingMove) return;
 
-    // A pawn covering another pawn must never block a legal move.
-    // If the tapped pawn is not movable (or belongs to an opponent), find
-    // a movable pawn of the active player on the same board cell.
-    var selectedIndex = gutiIndex;
-    final tappedPosition = _gutiPositions[color]![gutiIndex];
-    final tappedCell = _cellForToken(color, tappedPosition, gutiIndex);
-    final tappedIsMovable = color == myColor &&
-        _isGutiMovable(myColor, gutiIndex, _diceValue);
-    if (!tappedIsMovable) {
-      final candidates = List<int>.generate(4, (i) => i).where((i) {
-        if (!_isGutiMovable(myColor, i, _diceValue)) return false;
-        final ownPosition = _gutiPositions[myColor]![i];
-        final ownCell = _cellForToken(myColor, ownPosition, i);
-        return ownCell[0] == tappedCell[0] && ownCell[1] == tappedCell[1];
-      }).toList();
-      if (candidates.isEmpty) return;
-      selectedIndex = candidates.first;
+    // A tap must move exactly the pawn that was tapped. Never substitute
+    // another pawn merely because it shares the same board square.
+    if (color != myColor || !_isGutiMovable(myColor, gutiIndex, _diceValue)) {
+      return;
     }
+    final selectedIndex = gutiIndex;
     HapticFeedback.selectionClick();
 
     if (widget.isComputerMode || widget.isLocalMultiplayer) {
@@ -1784,8 +1774,32 @@ class _LudoScreenState extends State<LudoScreen> {
             }
           }
 
-          // Render all tokens, assigning a distinct stable slot to every pawn
-          // sharing a square. Server positions remain canonical and untouched.
+          // Keep a pawn's slot fixed on a square even when the stack shrinks.
+          // Otherwise the remaining pawn recenters and appears to move by itself.
+          const stableSlots = <Offset>[
+            Offset(-.21, -.21), Offset(.21, -.21),
+            Offset(-.21, .21), Offset(.21, .21),
+          ];
+          for (final entry in tokensByCell.entries) {
+            if (entry.value.length < 2) continue;
+            final used = <Offset>{};
+            for (final tokenKey in entry.value) {
+              final saved = _stableCellTokenOffsets['${entry.key}|$tokenKey'];
+              if (saved != null) used.add(saved);
+            }
+            for (final tokenKey in entry.value) {
+              final mapKey = '${entry.key}|$tokenKey';
+              if (_stableCellTokenOffsets.containsKey(mapKey)) continue;
+              final freeSlot = stableSlots.firstWhere(
+                (slot) => !used.contains(slot),
+                orElse: () => Offset.zero,
+              );
+              _stableCellTokenOffsets[mapKey] = freeSlot;
+              used.add(freeSlot);
+            }
+          }
+
+          // Render tokens without changing the visual position of stationary pawns.
           for (final color in colorsList) {
             for (var i = 0; i < 4; i++) {
               final position = _gutiPositions[color]![i];
@@ -1803,7 +1817,7 @@ class _LudoScreenState extends State<LudoScreen> {
               final renderedTokenSize = isStacked
                   ? (cellSize * .62).clamp(14.0, 25.0)
                   : tokenSize;
-              final offset = _stackedTokenOffset(stackIndex, stack.length);
+              final offset = _stableCellTokenOffsets['$cellKey|$color-$i'] ?? Offset.zero;
               final left = (visualCell.dx + .5 + offset.dx) * cellSize - renderedTokenSize / 2;
               final top = (visualCell.dy + .5 + offset.dy) * cellSize - renderedTokenSize / 2;
 
