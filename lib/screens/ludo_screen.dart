@@ -476,7 +476,7 @@ class _LudoScreenState extends State<LudoScreen> {
       unawaited(_saveLocalGame());
     }
     if (!mounted) return;
-    final wasCaptured = _checkGutiCut(color, nextPos);
+    final wasCaptured = await _checkGutiCut(color, nextPos);
     if (wasCaptured) {
       setState(() {});
       unawaited(_playEventSound('audio/capture.wav'));
@@ -743,12 +743,15 @@ class _LudoScreenState extends State<LudoScreen> {
 
   // ⚔️ ঘুঁটি কাটার লজিক (লুডু কিং স্টাইল)
 
-  bool _checkGutiCut(String movingColor, int targetProgress) {
+  Future<bool> _checkGutiCut(String movingColor, int targetProgress) async {
     if (targetProgress < 1 || targetProgress > 51) return false;
     final targetTrack = (_startOffsets[movingColor]! + targetProgress - 1) % 52;
     const safeZones = [0,8,13,21,26,34,39,47];
     if (safeZones.contains(targetTrack)) return false;
-    var wasCaptured = false;
+
+    // Keep captured tokens on the board while they visibly retrace their
+    // own route, one cell at a time, before placing them back in the yard.
+    final capturedTokens = <MapEntry<String, int>>[];
     for (final entry in _gutiPositions.entries) {
       if (entry.key == movingColor) continue;
       for (var i = 0; i < 4; i++) {
@@ -756,13 +759,22 @@ class _LudoScreenState extends State<LudoScreen> {
         if (progress < 1 || progress > 51) continue;
         final otherTrack = (_startOffsets[entry.key]! + progress - 1) % 52;
         if (otherTrack == targetTrack) {
-          entry.value[i] = 0;
-          wasCaptured = true;
+          capturedTokens.add(MapEntry(entry.key, i));
           _statusMessage = '💥 ' + entry.key.toUpperCase() + ' এর ঘুঁটি কাটা গেছে!';
         }
       }
     }
-    return wasCaptured;
+
+    for (final token in capturedTokens) {
+      final capturedColor = token.key;
+      final capturedIndex = token.value;
+      final startingProgress = _gutiPositions[capturedColor]![capturedIndex];
+      for (var step = startingProgress; step > 0; step--) {
+        if (!mounted) return capturedTokens.isNotEmpty;
+        await _animateTokenStep(capturedColor, capturedIndex, step, step - 1);
+      }
+    }
+    return capturedTokens.isNotEmpty;
   }
 
   void _animateDice(String color, int finalValue, VoidCallback onComplete) {
