@@ -574,7 +574,10 @@ class _LudoScreenState extends State<LudoScreen> {
           if (values is List && values.length == 4) {
             for (var i = 0; i < 4; i++) {
               final previous = _gutiPositions[color]![i];
-              final next = (values[i] as num).toInt();
+              final rawNext = values[i];
+              if (rawNext is! num) continue;
+              final next = rawNext.toInt();
+              if (next < 0 || next > maxPosition) continue;
               if (previous > 0 && next == 0) wasCaptured = true;
             }
           }
@@ -585,7 +588,12 @@ class _LudoScreenState extends State<LudoScreen> {
             if (values is List && values.length == 4) {
               _gutiPositions[color] = values.asMap().entries.map((entry) {
                 final tokenKey = '$color-${entry.key}';
-                final serverPosition = (entry.value as num).toInt();
+                final rawPosition = entry.value;
+                if (rawPosition is! num) return _gutiPositions[color]![entry.key];
+                final serverPosition = rawPosition.toInt();
+                if (serverPosition < 0 || serverPosition > maxPosition) {
+                  return _gutiPositions[color]![entry.key];
+                }
                 if (_isSubmittingMove || _onlineQueuedMoveCount > 0 || _animatingTokens.isNotEmpty) {
                   // Once a playerMoved event identifies this exact pawn, that
                   // event is authoritative for its destination. Ignore snapshots
@@ -1048,6 +1056,7 @@ class _LudoScreenState extends State<LudoScreen> {
     _moveResponseTimer?.cancel();
     _moveResponseTimer = Timer(const Duration(seconds: 8), () {
       if (!mounted || !_isSubmittingMove) return;
+      _moveResponseTimer = null;
       setState(() {
         _isSubmittingMove = false;
         _pendingMoveColor = null;
