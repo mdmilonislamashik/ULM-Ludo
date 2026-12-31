@@ -1055,6 +1055,56 @@ class _LudoScreenState extends State<LudoScreen> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 8),
+                      if (!widget.isComputerMode && !widget.isLocalMultiplayer)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF292B55),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFFFD77A), width: 1),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.meeting_room_rounded,
+                                color: Color(0xFFFFD77A), size: 19),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  widget.roomCode.trim().isEmpty
+                                      ? 'রুম কোড সার্ভার থেকে আসছে…'
+                                      : 'রুম কোড: ${widget.roomCode}',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.1,
+                                  ),
+                                ),
+                              ),
+                              if (widget.roomCode.trim().isNotEmpty)
+                                IconButton(
+                                  tooltip: 'রুম কোড কপি করুন',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () {
+                                    Clipboard.setData(
+                                      ClipboardData(text: widget.roomCode.trim()));
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('রুম কোড কপি হয়েছে।'),
+                                        duration: Duration(seconds: 2),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.copy_rounded,
+                                    color: Color(0xFFFFD77A), size: 19),
+                                ),
+                            ],
+                          ),
+                        ),
                       const SizedBox(height: 7),
                       Container(
                         width: double.infinity,
