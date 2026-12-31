@@ -643,6 +643,14 @@ class _LudoScreenState extends State<LudoScreen> {
         });
       },
       onPlayerMoved: (color, gutiIndex, newPosition, diceValue) {
+        // Never animate a different local pawn if the server echoes a mismatched
+        // index. The pending move timeout will reconcile from the next snapshot.
+        if (_pendingMoveColor != null &&
+            color == _pendingMoveColor &&
+            gutiIndex != _pendingMoveIndex) {
+          _statusMessage = 'সার্ভার থেকে ভুল ঘুঁটির তথ্য এসেছে। গেমের অবস্থা পুনরায় মিলিয়ে নেওয়া হচ্ছে।';
+          return;
+        }
         if (color == _pendingMoveColor && gutiIndex == _pendingMoveIndex) {
           _moveResponseTimer?.cancel();
           _moveResponseTimer = null;
