@@ -77,6 +77,9 @@ class _LudoScreenState extends State<LudoScreen> {
   final List<String> _winnerColors = <String>[];
   bool _soundEnabled = true;
   bool _isSubmittingMove = false;
+  // Preserve the exact selected pawn until its authoritative move event arrives.
+  String? _pendingMoveColor;
+  int? _pendingMoveIndex;
   final Set<String> _animatingTokens = <String>{};
   String? _celebratingTokenKey;
   final Map<String, Offset> _visualTokenCells = <String, Offset>{};
@@ -569,7 +572,7 @@ class _LudoScreenState extends State<LudoScreen> {
               _gutiPositions[color] = values.asMap().entries.map((entry) {
                 final tokenKey = '$color-${entry.key}';
                 final serverPosition = (entry.value as num).toInt();
-                if (_onlineQueuedMoveCount > 0 || _animatingTokens.isNotEmpty) {
+                if (_isSubmittingMove || _onlineQueuedMoveCount > 0 || _animatingTokens.isNotEmpty) {
                   _pendingSnapshotPositions[tokenKey] = serverPosition;
                   return _gutiPositions[color]![entry.key];
                 }
@@ -605,7 +608,6 @@ class _LudoScreenState extends State<LudoScreen> {
             _hasVisibleDiceResult = true;
           }
           _gameFinished = snapshot['status'] == 'finished';
-          _isSubmittingMove = false;
           if (_gameFinished) {
             _statusMessage = '🏆 ${snapshot['winner'] ?? 'খেলোয়াড়'} গেম জিতেছেন!';
           }
@@ -630,6 +632,13 @@ class _LudoScreenState extends State<LudoScreen> {
         });
       },
       onPlayerMoved: (color, gutiIndex, newPosition, diceValue) {
+        // Snapshots may race ahead of this event. Release the buffered snapshot
+        // only when the server confirms the exact pawn selected by this client.
+        if (color == _pendingMoveColor && gutiIndex == _pendingMoveIndex) {
+          _pendingMoveColor = null;
+          _pendingMoveIndex = null;
+          if (mounted) setState(() => _isSubmittingMove = false);
+        }
         // Dice animation is driven only by onDiceRolled. A move event must
         // animate the pawn only; replaying the die here made every client
         // roll again when any player moved.
@@ -648,6 +657,8 @@ class _LudoScreenState extends State<LudoScreen> {
           _isRolling = false;
           _rollingDiceColor = null;
           _isSubmittingMove = false;
+          _pendingMoveColor = null;
+          _pendingMoveIndex = null;
           _statusMessage = status;        });      },
       onDiceRolled: (playerId, diceValue) {
         _diceResponseTimer?.cancel();
@@ -995,7 +1006,11 @@ class _LudoScreenState extends State<LudoScreen> {
     }
     final currentPos = _gutiPositions[myColor]![selectedIndex];
     final nextPos = currentPos == 0 ? 1 : currentPos + _diceValue;
-    setState(() => _isSubmittingMove = true);
+    setState(() {
+      _isSubmittingMove = true;
+      _pendingMoveColor = myColor;
+      _pendingMoveIndex = selectedIndex;
+    });
     _socketService.sendMove(widget.roomCode, myColor, selectedIndex, nextPos, _diceValue);
   }
 
