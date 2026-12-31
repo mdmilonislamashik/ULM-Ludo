@@ -82,11 +82,12 @@ class _LudoScreenState extends State<LudoScreen> {
   final Map<String, Offset> _visualTokenCells = <String, Offset>{};
   // Preserve each pawn's visual slot on a square when another pawn leaves it.
   final Map<String, Offset> _stableCellTokenOffsets = <String, Offset>{};
-  // Serialize server move events per token so overlapping socket updates cannot
-  // run two step animations against the same pawn at once.
-  final Map<String, Future<void>> _onlineMoveQueues = <String, Future<void>>{};
-  // Latest server positions received while a token is animating are applied
-  // after its queued moves finish, keeping the board authoritative.
+  // Serialize every online pawn animation globally. Only one pawn may animate
+  // at a time, even when socket events for different pawns arrive together.
+  Future<void> _onlineMoveQueue = Future<void>.value();
+  int _onlineQueuedMoveCount = 0;
+  // Hold the complete latest server position set while any pawn is animating;
+  // applying a partial snapshot mid-animation makes unrelated pawns jump.
   final Map<String, int> _pendingSnapshotPositions = <String, int>{};
   Timer? _yardAnimationTimer;
   double _yardAnimationPhase = 0;
@@ -568,8 +569,7 @@ class _LudoScreenState extends State<LudoScreen> {
               _gutiPositions[color] = values.asMap().entries.map((entry) {
                 final tokenKey = '$color-${entry.key}';
                 final serverPosition = (entry.value as num).toInt();
-                if (_animatingTokens.contains(tokenKey) ||
-                    _onlineMoveQueues.containsKey(tokenKey)) {
+                if (_onlineQueuedMoveCount > 0 || _animatingTokens.isNotEmpty) {
                   _pendingSnapshotPositions[tokenKey] = serverPosition;
                   return _gutiPositions[color]![entry.key];
                 }
@@ -703,24 +703,38 @@ class _LudoScreenState extends State<LudoScreen> {
     if (!mounted || !_gutiPositions.containsKey(color) || index < 0 || index > 3) {
       return Future<void>.value();
     }
-    final tokenKey = '$color-$index';
-    final previous = _onlineMoveQueues[tokenKey] ?? Future<void>.value();
-    final queued = previous.catchError((_) {}).then((_) {
+
+    // Count synchronously before appending so snapshots arriving during this
+    // event burst are deferred for every pawn, not just the moving pawn.
+    _onlineQueuedMoveCount++;
+    final queued = _onlineMoveQueue.catchError((_) {}).then((_) {
       return _runOnlineTokenMove(color, index, target);
     });
-    _onlineMoveQueues[tokenKey] = queued;
+    _onlineMoveQueue = queued;
     return queued.whenComplete(() {
-      // Only the newest queued operation may release the queue and reconcile
-      // the latest full-state snapshot received from the server.
-      if (!identical(_onlineMoveQueues[tokenKey], queued)) return;
-      _onlineMoveQueues.remove(tokenKey);
-      final authoritativePosition = _pendingSnapshotPositions.remove(tokenKey);
-      if (mounted && authoritativePosition != null) {
-        setState(() {
-          _gutiPositions[color]![index] = authoritativePosition;
-          _visualTokenCells.remove(tokenKey);
-        });
-      }
+      _onlineQueuedMoveCount = (_onlineQueuedMoveCount - 1).clamp(0, 1 << 30);
+      if (!mounted || _onlineQueuedMoveCount != 0) return;
+
+      // Reconcile all pawns together only after the entire event burst has
+      // finished. This prevents yard/home pawns from jumping behind a mover.
+      final positions = Map<String, int>.from(_pendingSnapshotPositions);
+      _pendingSnapshotPositions.clear();
+      if (positions.isEmpty) return;
+      setState(() {
+        for (final entry in positions.entries) {
+          final parts = entry.key.split('-');
+          if (parts.length != 2) continue;
+          final colorKey = parts[0];
+          final indexKey = int.tryParse(parts[1]);
+          if (indexKey == null ||
+              !_gutiPositions.containsKey(colorKey) ||
+              indexKey < 0 ||
+              indexKey > 3) continue;
+          _gutiPositions[colorKey]![indexKey] = entry.value;
+          _visualTokenCells.remove(entry.key);
+          _animatingTokens.remove(entry.key);
+        }
+      });
     });
   }
 
